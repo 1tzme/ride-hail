@@ -1,0 +1,80 @@
+version: "2"
+overrides:
+  go:
+    overrides:
+      # date
+      - db_type: "date"
+        go_type:
+          type: string
+
+      - db_type: "date"
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+
+      # time.Time
+      - db_type: "timestamptz"
+        go_type:
+          import: "time"
+          type: "Time"
+
+      - db_type: "timestamptz"
+        nullable: true
+        go_type:
+          import: "time"
+          type: "Time"
+          pointer: true
+
+      # bool
+      - db_type: "boolean"
+        go_type:
+          type: "bool"
+
+      - db_type: "boolean"
+        nullable: true
+        go_type:
+          type: "bool"
+          pointer: true
+
+      # string
+      - db_type: "text"
+        go_type:
+          type: "string"
+
+      - db_type: "text"
+        nullable: true
+        go_type:
+          type: "string"
+          pointer: true
+
+      # string
+      - db_type: "integer"
+        nullable: true
+        go_type:
+          type: "int64"
+          pointer: true
+
+      - db_type: "real"
+        nullable: true
+        go_type:
+          type: "float64"
+          pointer: true
+
+      # any
+      - db_type: "jsonb"
+        nullable: true
+        go_type:
+          type: "any"
+
+sql:
+    queries: "./queries/"
+    schema: "../migrations"
+    engine: "postgresql"
+    sql_package: "pgx/v5"
+    emit_interface: true
+    gen:
+      go:
+        out: "./internal/db/sqlc"
+        package: "sqlc"
+        omit_unused_structs: true
