@@ -68,13 +68,13 @@ overrides:
           type: "any"
 
 sql:
+  - schema: "./migrations"
     queries: "./queries/"
-    schema: "../migrations"
     engine: "postgresql"
-    sql_package: "pgx/v5"
-    emit_interface: true
     gen:
       go:
-        out: "./internal/db/sqlc"
+        out: "./internal/pkg/db"
         package: "sqlc"
+        sql_package: "pgx/v5"
+        emit_interface: true
         omit_unused_structs: true
