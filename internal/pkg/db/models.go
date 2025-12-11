@@ -25,6 +25,42 @@ type Coordinate struct {
 	IsCurrent       pgtype.Bool
 }
 
+type Driver struct {
+	ID            pgtype.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	LicenseNumber string
+	VehicleType   *string
+	VehicleAttrs  any
+	Rating        pgtype.Numeric
+	TotalRides    pgtype.Int4
+	TotalEarnings pgtype.Numeric
+	Status        *string
+	IsVerified    pgtype.Bool
+}
+
+type DriverSession struct {
+	ID            pgtype.UUID
+	DriverID      pgtype.UUID
+	StartedAt     time.Time
+	EndedAt       *time.Time
+	TotalRides    pgtype.Int4
+	TotalEarnings pgtype.Numeric
+}
+
+type LocationHistory struct {
+	ID             pgtype.UUID
+	CoordinateID   pgtype.UUID
+	DriverID       pgtype.UUID
+	Latitude       pgtype.Numeric
+	Longitude      pgtype.Numeric
+	AccuracyMeters pgtype.Numeric
+	SpeedKmh       pgtype.Numeric
+	HeadingDegrees pgtype.Numeric
+	RecordedAt     time.Time
+	RideID         pgtype.UUID
+}
+
 type Ride struct {
 	ID                      pgtype.UUID
 	CreatedAt               time.Time
