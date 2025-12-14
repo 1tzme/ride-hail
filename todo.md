@@ -22,8 +22,8 @@
 - [ ] Configuration file loader (YAML support for config.yaml)
 - [ ] Service startup/shutdown orchestration
 - [x] Environment variable parsing for all services
-- [ ] Graceful shutdown handlers for all services
-- [ ] Health check endpoints for all services
+- [x] Graceful shutdown handlers for all services
+- [x] Health check endpoints for all services
 
 ---
 
