@@ -21,3 +21,52 @@
 # Go workspace file
 go.work
 
+# Compiled binaries
+ride-hail-system
+cmd/ride-service/ride-service
+cmd/driver-service/driver-service
+cmd/admin-service/admin-service
+cmd/initMq/initMq
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Configuration files with secrets
+config.yaml
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Log files
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Coverage reports
+coverage.out
+coverage.html
+
+# Build artifacts
+dist/
+build/
+bin/
+
+# OS specific
+Thumbs.db
+.directory
