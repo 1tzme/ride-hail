@@ -19,7 +19,7 @@
 - [x] WebSocket basic structures (`internal/pkg/server/`)
 
 ### 1.3 Missing Core Infrastructure
-- [ ] Configuration file loader (YAML support for config.yaml)
+- [x] Configuration file loader (YAML support for config.yaml)
 - [ ] Service startup/shutdown orchestration
 - [x] Environment variable parsing for all services
 - [x] Graceful shutdown handlers for all services

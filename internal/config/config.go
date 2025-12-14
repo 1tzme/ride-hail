@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"ride-hail/pkg/utils"
 	"strconv"
 )
@@ -45,8 +46,64 @@ type ServicesConfig struct {
 	AdminService          int
 }
 
-// LoadConfig loads configuration from environment variables
+// LoadConfig loads configuration from environment variables or config.yaml
 func LoadConfig() (*ServiceConfig, error) {
+	// Try to load from config.yaml first
+	if _, err := os.Stat("config.yaml"); err == nil {
+		return LoadConfigFromYAML("config.yaml")
+	}
+
+	// Fall back to environment variables
+	return LoadConfigFromEnv()
+}
+
+// LoadConfigFromYAML loads configuration from a YAML file
+func LoadConfigFromYAML(path string) (*ServiceConfig, error) {
+	data, err := utils.ParseYAML(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse YAML: %w", err)
+	}
+
+	cfg := &ServiceConfig{}
+
+	// Parse database config
+	if db, ok := data["database"].(map[string]interface{}); ok {
+		cfg.Database.Host = getStringFromMap(db, "host", "localhost")
+		cfg.Database.Port = getStringFromMap(db, "port", "5432")
+		cfg.Database.User = getStringFromMap(db, "user", "ridehail_user")
+		cfg.Database.Password = getStringFromMap(db, "password", "ridehail_pass")
+		cfg.Database.Database = getStringFromMap(db, "database", "ridehail_db")
+	}
+
+	// Parse RabbitMQ config
+	if mq, ok := data["rabbitmq"].(map[string]interface{}); ok {
+		cfg.RabbitMQ.Host = getStringFromMap(mq, "host", "localhost")
+		cfg.RabbitMQ.Port = getStringFromMap(mq, "port", "5672")
+		cfg.RabbitMQ.User = getStringFromMap(mq, "user", "guest")
+		cfg.RabbitMQ.Password = getStringFromMap(mq, "password", "guest")
+	}
+
+	// Parse WebSocket config
+	if ws, ok := data["websocket"].(map[string]interface{}); ok {
+		cfg.WebSocket.Port = getIntFromMap(ws, "port", 8080)
+	}
+
+	// Parse services config
+	if services, ok := data["services"].(map[string]interface{}); ok {
+		cfg.Services.RideService = getIntFromMap(services, "ride_service", 3000)
+		cfg.Services.DriverLocationService = getIntFromMap(services, "driver_location_service", 3001)
+		cfg.Services.AdminService = getIntFromMap(services, "admin_service", 3004)
+	}
+
+	// Parse application config
+	cfg.LogLevel = getStringFromMap(data, "log_level", "INFO")
+	cfg.Env = getStringFromMap(data, "environment", "development")
+
+	return cfg, nil
+}
+
+// LoadConfigFromEnv loads configuration from environment variables
+func LoadConfigFromEnv() (*ServiceConfig, error) {
 	// Parse integer ports
 	wsPort, err := strconv.Atoi(utils.GetEnv("WS_PORT", "8080"))
 	if err != nil {
@@ -93,6 +150,30 @@ func LoadConfig() (*ServiceConfig, error) {
 		LogLevel: utils.GetEnv("LOG_LEVEL", "INFO"),
 		Env:      utils.GetEnv("ENVIRONMENT", "development"),
 	}, nil
+}
+
+// Helper functions to safely extract values from maps
+func getStringFromMap(m map[string]interface{}, key string, defaultVal string) string {
+	if val, ok := m[key]; ok {
+		if str, ok := val.(string); ok {
+			return str
+		}
+	}
+	return defaultVal
+}
+
+func getIntFromMap(m map[string]interface{}, key string, defaultVal int) int {
+	if val, ok := m[key]; ok {
+		switch v := val.(type) {
+		case int:
+			return v
+		case string:
+			if i, err := strconv.Atoi(v); err == nil {
+				return i
+			}
+		}
+	}
+	return defaultVal
 }
 
 // Validate checks if the configuration is valid
