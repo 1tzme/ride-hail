@@ -20,8 +20,8 @@
 
 ### 1.3 Missing Core Infrastructure
 - [ ] Configuration file loader (YAML support for config.yaml)
-- [ ] Environment variable parsing for all services
 - [ ] Service startup/shutdown orchestration
+- [x] Environment variable parsing for all services
 - [ ] Graceful shutdown handlers for all services
 - [ ] Health check endpoints for all services
 

@@ -3,6 +3,7 @@ package mq
 import (
 	"context"
 	"fmt"
+	"ride-hail/pkg/utils"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -15,12 +16,11 @@ type Config struct {
 }
 
 func LoadMqConfig() (Config, error) {
-
 	return Config{
-		Port:     "5672",
-		Host:     "localhost",
-		UserName: "guest",
-		Password: "guest",
+		Port:     utils.GetEnv("RABBITMQ_PORT", "5672"),
+		Host:     utils.GetEnv("RABBITMQ_HOST", "localhost"),
+		UserName: utils.GetEnv("RABBITMQ_USER", "guest"),
+		Password: utils.GetEnv("RABBITMQ_PASSWORD", "guest"),
 	}, nil
 }
 
