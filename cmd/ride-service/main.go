@@ -1,9 +1,8 @@
-package rideservice
+package main
 
 import (
 	"context"
 	"log/slog"
-	"net/http"
 	"os"
 	"time"
 
@@ -11,9 +10,11 @@ import (
 	sqlc "ride-hail/internal/pkg/db"
 	"ride-hail/internal/pkg/server"
 	"ride-hail/internal/ride/app/router"
+	"ride-hail/internal/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/postgres"
+	"ride-hail/pkg/runner"
 	"ride-hail/pkg/shutdown"
 )
 
@@ -84,36 +85,30 @@ func main() {
 	rideServer := server.NewServer(cfg.Services.RideService)
 	rideServer.RegisterHandler(rideRouter)
 
+	// Create service runner and register services
+	serviceRunner := runner.New()
+	serviceRunner.Register(services.NewDatabaseService("Database", pgClient))
+	serviceRunner.Register(services.NewRabbitMQService("RabbitMQ", mqClient))
+	serviceRunner.Register(services.NewWebSocketService("WebSocket", wsManager))
+	serviceRunner.Register(services.NewHTTPService("RideHTTP", rideServer))
+
 	// Setup graceful shutdown
 	gracefulShutdown := shutdown.New(30 * time.Second)
-
-	// Register shutdown handlers
 	gracefulShutdown.Register(func(ctx context.Context) error {
-		slog.Info("Shutting down HTTP server")
-		return rideServer.Shutdown(ctx)
+		slog.Info("Stopping all services")
+		return serviceRunner.StopAll(ctx)
 	})
 
-	gracefulShutdown.Register(func(ctx context.Context) error {
-		slog.Info("Closing WebSocket connections")
-		return wsManager.Shutdown()
-	})
+	// Start all services
+	if err := serviceRunner.StartAll(context.Background()); err != nil {
+		slog.Error("Failed to start services", "error", err)
+		os.Exit(1)
+	}
 
-	gracefulShutdown.Register(func(ctx context.Context) error {
-		slog.Info("Closing RabbitMQ connection")
-		return mqClient.Close()
-	})
-
-	gracefulShutdown.Register(func(ctx context.Context) error {
-		slog.Info("Closing database connection")
-		pgClient.Close()
-		return nil
-	})
-
-	// Start HTTP server in a goroutine
+	// Monitor service errors in background
 	go func() {
-		slog.Info("Starting Ride Service", "port", cfg.Services.RideService)
-		if err := rideServer.Start(); err != nil && err != http.ErrServerClosed {
-			slog.Error("Server failed", "error", err)
+		if err := <-serviceRunner.ErrorChannel(); err != nil {
+			slog.Error("Service error detected", "error", err)
 			os.Exit(1)
 		}
 	}()

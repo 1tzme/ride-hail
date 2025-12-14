@@ -1,4 +1,4 @@
-package adminservice
+package main
 
 import (
 	"context"
@@ -10,8 +10,10 @@ import (
 	"ride-hail/internal/config"
 	sqlc "ride-hail/internal/pkg/db"
 	"ride-hail/internal/pkg/server"
+	"ride-hail/internal/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/postgres"
+	"ride-hail/pkg/runner"
 	"ride-hail/pkg/shutdown"
 )
 
@@ -64,26 +66,28 @@ func main() {
 	adminServer := server.NewServer(cfg.Services.AdminService)
 	adminServer.RegisterHandler(adminHandler)
 
+	// Create service runner and register services
+	serviceRunner := runner.New()
+	serviceRunner.Register(services.NewDatabaseService("Database", pgClient))
+	serviceRunner.Register(services.NewHTTPService("AdminHTTP", adminServer))
+
 	// Setup graceful shutdown
 	gracefulShutdown := shutdown.New(30 * time.Second)
-
-	// Register shutdown handlers
 	gracefulShutdown.Register(func(ctx context.Context) error {
-		slog.Info("Shutting down HTTP server")
-		return adminServer.Shutdown(ctx)
+		slog.Info("Stopping all services")
+		return serviceRunner.StopAll(ctx)
 	})
 
-	gracefulShutdown.Register(func(ctx context.Context) error {
-		slog.Info("Closing database connection")
-		pgClient.Close()
-		return nil
-	})
+	// Start all services
+	if err := serviceRunner.StartAll(context.Background()); err != nil {
+		slog.Error("Failed to start services", "error", err)
+		os.Exit(1)
+	}
 
-	// Start HTTP server in a goroutine
+	// Monitor service errors in background
 	go func() {
-		slog.Info("Starting Admin Service", "port", cfg.Services.AdminService)
-		if err := adminServer.Start(); err != nil && err != http.ErrServerClosed {
-			slog.Error("Server failed", "error", err)
+		if err := <-serviceRunner.ErrorChannel(); err != nil {
+			slog.Error("Service error detected", "error", err)
 			os.Exit(1)
 		}
 	}()
