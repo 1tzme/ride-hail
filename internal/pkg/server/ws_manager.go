@@ -147,3 +147,15 @@ func (m *Manager) ReadChannel() <-chan []byte {
 func (m *Manager) WriteChannel() chan<- ResponseWs {
 	return m.write
 }
+
+// Shutdown closes all WebSocket connections gracefully
+func (m *Manager) Shutdown() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	
+	for conn := range m.clients {
+		conn.Close()
+	}
+	m.clients = make(map[*websocket.Conn]bool)
+	return nil
+}
