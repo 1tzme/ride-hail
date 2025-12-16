@@ -54,24 +54,6 @@ func (m *Manager) removeClient(c uuid.UUID) {
 	delete(m.clients, c)
 }
 
-func (m *Manager) Shutdown() {
-	m.shutdownOnce.Do(func() {
-		if m.cancel != nil {
-			m.cancel()
-		}
-
-		m.mu.Lock()
-		for _, client := range m.clients {
-			client.close()
-		}
-		m.mu.Unlock()
-
-		m.wg.Wait()
-
-		close(m.read)
-	})
-}
-
 func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -148,14 +130,20 @@ func (m *Manager) WriteChannel() chan<- ResponseWs {
 	return m.write
 }
 
-// Shutdown closes all WebSocket connections gracefully
-func (m *Manager) Shutdown() error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	
-	for conn := range m.clients {
-		conn.Close()
-	}
-	m.clients = make(map[*websocket.Conn]bool)
-	return nil
+func (m *Manager) Shutdown() {
+	m.shutdownOnce.Do(func() {
+		if m.cancel != nil {
+			m.cancel()
+		}
+
+		m.mu.Lock()
+		for _, client := range m.clients {
+			client.close()
+		}
+		m.mu.Unlock()
+
+		m.wg.Wait()
+
+		close(m.read)
+	})
 }
