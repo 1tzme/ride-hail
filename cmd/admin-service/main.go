@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"ride-hail/internal/config"
-	sqlc "ride-hail/internal/pkg/db"
 	"ride-hail/internal/pkg/server"
+	"ride-hail/internal/pkg/sqlc"
 	"ride-hail/internal/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/postgres"

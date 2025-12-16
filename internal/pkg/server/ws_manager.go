@@ -30,7 +30,7 @@ type Manager struct {
 	shutdownOnce sync.Once
 }
 
-func NewManager(jwtSecret string) *Manager {
+func NewManager() *Manager {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Manager{
 		clients: make(map[uuid.UUID]*Client),

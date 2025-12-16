@@ -27,7 +27,8 @@ func (s *WebSocketService) Start(ctx context.Context) error {
 
 func (s *WebSocketService) Stop(ctx context.Context) error {
 	slog.Info("WebSocket service stopping", "service", s.name)
-	return s.manager.Shutdown()
+	s.manager.Shutdown()
+	return nil
 }
 
 func (s *WebSocketService) Name() string {
