@@ -7,14 +7,14 @@ import (
 	"os"
 	"time"
 
-	"ride-hail/shared/config"
-	"ride-hail/shared/server"
-	sqlc "ride-hail/shared/database"
 	"ride-hail/internal/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/postgres"
 	"ride-hail/pkg/runner"
 	"ride-hail/pkg/shutdown"
+	"ride-hail/shared/config"
+	sqlc "ride-hail/shared/database"
+	"ride-hail/shared/server"
 )
 
 func main() {

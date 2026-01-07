@@ -6,16 +6,16 @@ import (
 	"os"
 	"time"
 
-	"ride-hail/shared/config"
-	"ride-hail/shared/server"
-	sqlc "ride-hail/shared/database"
-	"ride-hail/services/ride/api/router"
 	"ride-hail/internal/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/postgres"
 	"ride-hail/pkg/runner"
 	"ride-hail/pkg/shutdown"
+	"ride-hail/services/ride/api/router"
+	"ride-hail/shared/config"
+	sqlc "ride-hail/shared/database"
+	"ride-hail/shared/server"
 )
 
 func main() {
