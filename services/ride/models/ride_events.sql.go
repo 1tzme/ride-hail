@@ -3,7 +3,7 @@
 //   sqlc v1.30.0
 // source: ride_events.sql
 
-package sqlc
+package models
 
 import (
 	"context"

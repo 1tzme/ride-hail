@@ -3,7 +3,7 @@
 //   sqlc v1.30.0
 // source: coordinates.sql
 
-package sqlc
+package models
 
 import (
 	"context"

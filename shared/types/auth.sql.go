@@ -3,7 +3,7 @@
 //   sqlc v1.30.0
 // source: auth.sql
 
-package sqlc
+package types
 
 import (
 	"context"

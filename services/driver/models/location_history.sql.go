@@ -3,7 +3,7 @@
 //   sqlc v1.30.0
 // source: location_history.sql
 
-package sqlc
+package models
 
 import (
 	"context"

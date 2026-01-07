@@ -3,7 +3,7 @@
 //   sqlc v1.30.0
 // source: admin.sql
 
-package sqlc
+package models
 
 import (
 	"context"

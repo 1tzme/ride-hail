@@ -2,89 +2,48 @@
 // versions:
 //   sqlc v1.30.0
 
-package sqlc
+package models
 
 import (
-	"context"
-	"time"
+"context"
+"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
-	AssignDriverToRide(ctx context.Context, arg AssignDriverToRideParams) (Ride, error)
-	AuthenticateUser(ctx context.Context, email string) (User, error)
-	CancelRide(ctx context.Context, arg CancelRideParams) (Ride, error)
-	CompleteRide(ctx context.Context, arg CompleteRideParams) (Ride, error)
-	CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error)
-	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
-	CreateLocationHistory(ctx context.Context, arg CreateLocationHistoryParams) (LocationHistory, error)
-	CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
-	CreateRideEvent(ctx context.Context, arg CreateRideEventParams) (RideEvent, error)
-	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
-	DeleteCoordinate(ctx context.Context, id pgtype.UUID) error
-	DeleteRide(ctx context.Context, id pgtype.UUID) error
-	DeleteRideEvent(ctx context.Context, id pgtype.UUID) error
-	DeleteRideEventsByRide(ctx context.Context, rideID pgtype.UUID) error
-	DeleteUser(ctx context.Context, id pgtype.UUID) error
-	EndDriverSession(ctx context.Context, arg EndDriverSessionParams) (DriverSession, error)
-	FindAvailableDriversForRide(ctx context.Context, arg FindAvailableDriversForRideParams) ([]FindAvailableDriversForRideRow, error)
-	GetActiveDriverSession(ctx context.Context, driverID pgtype.UUID) (DriverSession, error)
-	GetActiveUserByEmail(ctx context.Context, email string) (User, error)
-	GetCoordinateByID(ctx context.Context, id pgtype.UUID) (Coordinate, error)
-	GetCurrentLocationByEntity(ctx context.Context, arg GetCurrentLocationByEntityParams) (Coordinate, error)
-	GetDriverByID(ctx context.Context, id pgtype.UUID) (GetDriverByIDRow, error)
-	GetDriverCurrentRide(ctx context.Context, driverID pgtype.UUID) (Ride, error)
-	GetDriverDetails(ctx context.Context, id pgtype.UUID) (Driver, error)
-	GetDriverLastLocation(ctx context.Context, driverID pgtype.UUID) (LocationHistory, error)
-	GetPassengerCurrentRide(ctx context.Context, passengerID pgtype.UUID) (Ride, error)
-	GetPendingRideRequests(ctx context.Context) ([]Ride, error)
-	GetRideByID(ctx context.Context, id pgtype.UUID) (Ride, error)
-	GetRideByNumber(ctx context.Context, rideNumber string) (Ride, error)
-	GetRideEventByID(ctx context.Context, id pgtype.UUID) (RideEvent, error)
-	GetRideStats(ctx context.Context) (GetRideStatsRow, error)
-	GetRideWithDetails(ctx context.Context, id pgtype.UUID) (GetRideWithDetailsRow, error)
-	GetSystemStats(ctx context.Context) (GetSystemStatsRow, error)
-	GetUserByEmail(ctx context.Context, email string) (User, error)
-	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
-	HasPassengerActiveRide(ctx context.Context, passengerID pgtype.UUID) (bool, error)
-	IncrementDriverStats(ctx context.Context, arg IncrementDriverStatsParams) (Driver, error)
-	ListActiveRides(ctx context.Context) ([]Ride, error)
-	ListAllActiveRides(ctx context.Context) ([]Ride, error)
-	ListAvailableDrivers(ctx context.Context) ([]ListAvailableDriversRow, error)
-	ListLocationHistoryByEntity(ctx context.Context, arg ListLocationHistoryByEntityParams) ([]Coordinate, error)
-	ListNearbyDrivers(ctx context.Context, arg ListNearbyDriversParams) ([]ListNearbyDriversRow, error)
-	ListRecentRideEvents(ctx context.Context, createdAt time.Time) ([]RideEvent, error)
-	ListRideEventTypes(ctx context.Context) ([]string, error)
-	ListRideEventsByRideID(ctx context.Context, rideID pgtype.UUID) ([]RideEvent, error)
-	ListRideEventsByType(ctx context.Context, arg ListRideEventsByTypeParams) ([]RideEvent, error)
-	ListRideStatuses(ctx context.Context) ([]string, error)
-	ListRidesByDriver(ctx context.Context, driverID pgtype.UUID) ([]Ride, error)
-	ListRidesByPassenger(ctx context.Context, passengerID pgtype.UUID) ([]Ride, error)
-	ListRidesByStatus(ctx context.Context, arg ListRidesByStatusParams) ([]Ride, error)
-	ListRoles(ctx context.Context) ([]string, error)
-	ListUserStatuses(ctx context.Context) ([]string, error)
-	ListUsersByRole(ctx context.Context, role string) ([]User, error)
-	ListUsersByStatus(ctx context.Context, status string) ([]User, error)
-	ListVehicleTypes(ctx context.Context) ([]string, error)
-	MarkCoordinateAsCurrent(ctx context.Context, id pgtype.UUID) error
-	MarkRideArrivedAtPickup(ctx context.Context, id pgtype.UUID) (Ride, error)
-	MatchRideWithDriver(ctx context.Context, arg MatchRideWithDriverParams) (Ride, error)
-	SetDriverVerified(ctx context.Context, arg SetDriverVerifiedParams) (Driver, error)
-	StartDriverSession(ctx context.Context, driverID pgtype.UUID) (DriverSession, error)
-	StartRide(ctx context.Context, id pgtype.UUID) (Ride, error)
-	UpdateCoordinate(ctx context.Context, arg UpdateCoordinateParams) (Coordinate, error)
-	UpdateCurrentLocationFlag(ctx context.Context, arg UpdateCurrentLocationFlagParams) error
-	UpdateDriverRating(ctx context.Context, arg UpdateDriverRatingParams) (Driver, error)
-	UpdateDriverSessionStats(ctx context.Context, arg UpdateDriverSessionStatsParams) error
-	UpdateDriverStatus(ctx context.Context, arg UpdateDriverStatusParams) (Driver, error)
-	UpdateDriverVehicle(ctx context.Context, arg UpdateDriverVehicleParams) (Driver, error)
-	UpdateRideEstimatedFare(ctx context.Context, arg UpdateRideEstimatedFareParams) (Ride, error)
-	UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) (Ride, error)
-	UpdateUserAttrs(ctx context.Context, arg UpdateUserAttrsParams) (User, error)
-	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (User, error)
-	UpdateUserStatus(ctx context.Context, arg UpdateUserStatusParams) (User, error)
-	VerifyUserExists(ctx context.Context, email string) (bool, error)
+CancelRide(ctx context.Context, arg CancelRideParams) (Ride, error)
+CompleteRide(ctx context.Context, arg CompleteRideParams) (Ride, error)
+CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error)
+CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
+CreateRideEvent(ctx context.Context, arg CreateRideEventParams) (RideEvent, error)
+DeleteCoordinate(ctx context.Context, id pgtype.UUID) error
+DeleteRide(ctx context.Context, id pgtype.UUID) error
+DeleteRideEvent(ctx context.Context, id pgtype.UUID) error
+DeleteRideEventsByRide(ctx context.Context, rideID pgtype.UUID) error
+GetCoordinateByID(ctx context.Context, id pgtype.UUID) (Coordinate, error)
+GetCurrentLocationByEntity(ctx context.Context, arg GetCurrentLocationByEntityParams) (Coordinate, error)
+GetPassengerCurrentRide(ctx context.Context, passengerID pgtype.UUID) (Ride, error)
+GetRideByID(ctx context.Context, id pgtype.UUID) (Ride, error)
+GetRideByNumber(ctx context.Context, rideNumber string) (Ride, error)
+GetRideEventByID(ctx context.Context, id pgtype.UUID) (RideEvent, error)
+HasPassengerActiveRide(ctx context.Context, passengerID pgtype.UUID) (bool, error)
+ListActiveRides(ctx context.Context) ([]Ride, error)
+ListLocationHistoryByEntity(ctx context.Context, arg ListLocationHistoryByEntityParams) ([]Coordinate, error)
+ListRecentRideEvents(ctx context.Context, createdAt time.Time) ([]RideEvent, error)
+ListRideEventsByRideID(ctx context.Context, rideID pgtype.UUID) ([]RideEvent, error)
+ListRideEventsByType(ctx context.Context, arg ListRideEventsByTypeParams) ([]RideEvent, error)
+ListRidesByDriver(ctx context.Context, driverID pgtype.UUID) ([]Ride, error)
+ListRidesByPassenger(ctx context.Context, passengerID pgtype.UUID) ([]Ride, error)
+ListRidesByStatus(ctx context.Context, arg ListRidesByStatusParams) ([]Ride, error)
+MarkCoordinateAsCurrent(ctx context.Context, id pgtype.UUID) error
+MarkRideArrivedAtPickup(ctx context.Context, id pgtype.UUID) (Ride, error)
+MatchRideWithDriver(ctx context.Context, arg MatchRideWithDriverParams) (Ride, error)
+StartRide(ctx context.Context, id pgtype.UUID) (Ride, error)
+UpdateCoordinate(ctx context.Context, arg UpdateCoordinateParams) (Coordinate, error)
+UpdateCurrentLocationFlag(ctx context.Context, arg UpdateCurrentLocationFlagParams) error
+UpdateRideEstimatedFare(ctx context.Context, arg UpdateRideEstimatedFareParams) (Ride, error)
+UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) (Ride, error)
 }
 
 var _ Querier = (*Queries)(nil)

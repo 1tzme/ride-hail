@@ -1,0 +1,33 @@
+version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: "timestamptz"
+        go_type:
+          import: "time"
+          type: "Time"
+      - db_type: "timestamptz"
+        nullable: true
+        go_type:
+          import: "time"
+          type: "Time"
+          pointer: true
+
+sql:
+  - schema: "./migrations"
+    queries:
+      - "./queries/drivers.sql"
+      - "./queries/driver_sessions.sql"
+      - "./queries/location_history.sql"
+      - "./queries/matching.sql"
+      - "./queries/coordinates.sql"
+      - "./queries/users.sql"
+      - "./queries/enums.sql"
+    engine: "postgresql"
+    gen:
+      go:
+        out: "./services/driver/models"
+        package: "models"
+        sql_package: "pgx/v5"
+        emit_interface: true
+        omit_unused_structs: true

@@ -2,13 +2,14 @@ package router
 
 import (
 	"net/http"
+
 	"ride-hail/pkg/mq"
-	sqlc "ride-hail/services/ride/models"
 	"ride-hail/pkg/server"
+	"ride-hail/services/ride/models"
 )
 
 // NewRouter creates a new HTTP router for the Ride Service
-func NewRouter(_queries *sqlc.Queries, _mqClient *mq.Client, _wsManager *server.Manager) http.Handler {
+func NewRouter(_queries *models.Queries, _mqClient *mq.Client, _wsManager *server.Manager) http.Handler {
 	mux := http.NewServeMux()
 
 	// Health check endpoint

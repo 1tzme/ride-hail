@@ -12,10 +12,10 @@ import (
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/postgres"
 	"ride-hail/pkg/runner"
-	"ride-hail/pkg/shutdown"
-	"ride-hail/shared/config"
-	sqlc "ride-hail/services/driver/models"
 	"ride-hail/pkg/server"
+	"ride-hail/pkg/shutdown"
+	"ride-hail/services/driver/models"
+	"ride-hail/shared/config"
 )
 
 func main() {
@@ -53,7 +53,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	_ = sqlc.New(pgClient.Pool)
+	_ = models.New(pgClient.Pool)
 	slog.Info("Database initialized")
 
 	// Initialize RabbitMQ connection

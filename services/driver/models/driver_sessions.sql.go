@@ -3,7 +3,7 @@
 //   sqlc v1.30.0
 // source: driver_sessions.sql
 
-package sqlc
+package models
 
 import (
 	"context"
