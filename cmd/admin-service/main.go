@@ -13,8 +13,8 @@ import (
 	"ride-hail/pkg/runner"
 	"ride-hail/pkg/shutdown"
 	"ride-hail/shared/config"
-	sqlc "ride-hail/shared/database"
-	"ride-hail/shared/server"
+	sqlc "ride-hail/services/admin/queries"
+	"ride-hail/pkg/server"
 )
 
 func main() {

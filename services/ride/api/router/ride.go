@@ -3,8 +3,8 @@ package router
 import (
 	"net/http"
 	"ride-hail/pkg/mq"
-	sqlc "ride-hail/shared/database"
-	"ride-hail/shared/server"
+	sqlc "ride-hail/services/ride/models"
+	"ride-hail/pkg/server"
 )
 
 // NewRouter creates a new HTTP router for the Ride Service

@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"ride-hail/shared/server"
+	"ride-hail/pkg/server"
 )
 
 // HTTPService wraps an HTTP server as a Service
