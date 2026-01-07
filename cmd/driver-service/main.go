@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"ride-hail/internal/config"
-	"ride-hail/internal/pkg/server"
-	"ride-hail/internal/pkg/sqlc"
+	"ride-hail/shared/config"
+	"ride-hail/shared/server"
+	sqlc "ride-hail/shared/database"
 	"ride-hail/internal/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/mq"

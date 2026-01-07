@@ -1,7 +1,7 @@
 package service
 
 import (
-	"ride-hail/internal/pkg/sqlc"
+	sqlc "ride-hail/shared/database"
 )
 
 type AuthService struct {

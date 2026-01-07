@@ -3,7 +3,7 @@ import (
 	"context"
 	"log/slog"
 
-	"ride-hail/internal/pkg/server"
+	"ride-hail/shared/server"
 )
 
 // WebSocketService wraps WebSocket manager as a Service

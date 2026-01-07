@@ -2,8 +2,8 @@ package router
 
 import (
 	"net/http"
-	"ride-hail/internal/pkg/server"
-	"ride-hail/internal/pkg/sqlc"
+	"ride-hail/shared/server"
+	sqlc "ride-hail/shared/database"
 	"ride-hail/pkg/mq"
 )
 
