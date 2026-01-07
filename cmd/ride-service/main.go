@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"ride-hail/internal/services"
+	"ride-hail/pkg/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/postgres"

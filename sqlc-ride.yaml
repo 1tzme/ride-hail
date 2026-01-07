@@ -16,12 +16,10 @@ overrides:
 sql:
   - schema: "./migrations"
     queries:
-      - "./queries/rides.sql"
-      - "./queries/passengers.sql"
-      - "./queries/ride_events.sql"
-      - "./queries/coordinates.sql"
-      - "./queries/users.sql"
-      - "./queries/enums.sql"
+      - "./services/ride/queries/rides.sql"
+      - "./services/ride/queries/passengers.sql"
+      - "./services/ride/queries/ride_events.sql"
+      - "./services/ride/queries/coordinates.sql"
     engine: "postgresql"
     gen:
       go:

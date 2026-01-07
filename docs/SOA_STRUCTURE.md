@@ -46,20 +46,24 @@ services/
 │   ├── domain/          # Business logic
 │   ├── events/          # Event handlers
 │   ├── models/          # Database queries (SQLC generated)
+│   ├── queries/         # SQL source files for SQLC
 │   └── repository/      # Data access layer
 ├── driver/
 │   ├── api/             # HTTP endpoints
 │   ├── domain/          # Business logic
 │   ├── events/          # Event handlers
 │   ├── models/          # Database queries (SQLC generated)
+│   ├── queries/         # SQL source files for SQLC
 │   └── repository/      # Data access layer
 └── admin/
     ├── api/             # HTTP endpoints
-    └── models/          # Database queries (SQLC generated)
+    ├── models/          # Database queries (SQLC generated)
+    └── queries/         # SQL source files for SQLC
 
 shared/
 ├── config/              # Configuration loading
 ├── events/              # Event type definitions
+├── queries/             # SQL files for auth/users
 └── types/               # Auth/User models (truly shared)
 
 pkg/
@@ -68,6 +72,7 @@ pkg/
 ├── mq/                  # RabbitMQ client
 ├── postgres/            # PostgreSQL client
 ├── server/              # HTTP/WebSocket server
+├── services/            # Service wrappers (DB, HTTP, MQ, WS)
 └── ...                  # Other infrastructure
 ```
 
@@ -116,22 +121,41 @@ go build -o bin/admin-service ./cmd/admin-service   ✅
 
 ## Migration from Previous Structure
 
-### Before (Monolithic Shared Database)
+### Before (Monolithic Shared Database & Queries)
 ```
+internal/services/        # Service wrappers mixed with business logic
 shared/database/          # All SQLC models in one place
 ├── rides.sql.go
 ├── drivers.sql.go
 ├── admin.sql.go
 ├── querier.go           # Monolithic interface with ALL methods
 └── ...
+queries/                  # All SQL files in one place
+├── rides.sql
+├── drivers.sql
+├── admin.sql
+└── ...
 ```
 
 ### After (True SOA)
 ```
-services/ride/models/     # Only ride-related models
-services/driver/models/   # Only driver-related models
-services/admin/models/    # Only admin-related models
-shared/types/             # Only auth/user (truly shared)
+services/ride/
+├── models/              # Only ride-related SQLC models
+└── queries/             # Only ride-related SQL files
+
+services/driver/
+├── models/              # Only driver-related SQLC models
+└── queries/             # Only driver-related SQL files
+
+services/admin/
+├── models/              # Only admin-related SQLC models
+└── queries/             # Only admin-related SQL files
+
+shared/
+├── types/               # Only auth/user models (truly shared)
+└── queries/             # Only auth/user SQL files
+
+pkg/services/            # Reusable service wrappers (infrastructure)
 ```
 
 ## Future Enhancements

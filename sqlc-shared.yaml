@@ -16,8 +16,8 @@ overrides:
 sql:
   - schema: "./migrations"
     queries:
-      - "./queries/auth.sql"
-      - "./queries/users.sql"
+      - "./shared/queries/auth.sql"
+      - "./shared/queries/users.sql"
     engine: "postgresql"
     gen:
       go:
