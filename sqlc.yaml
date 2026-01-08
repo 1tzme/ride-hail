@@ -2,16 +2,15 @@ version: "2"
 overrides:
   go:
     overrides:
-      # date
-      - db_type: "date"
-        go_type:
-          type: string
-
-      - db_type: "date"
+      - db_type: "uuid"
         nullable: true
         go_type:
-          type: string
-          pointer: true
+          import: "ride-hail/pkg/uuid"
+          type: "UUID"
+      - db_type: "uuid"
+        go_type:
+          import: "ride-hail/pkg/uuid"
+          type: "UUID"
 
       # time.Time
       - db_type: "timestamptz"
@@ -73,7 +72,7 @@ sql:
     engine: "postgresql"
     gen:
       go:
-        out: "./internal/pkg/db"
+        out: "./pkg/sqlc"
         package: "sqlc"
         sql_package: "pgx/v5"
         emit_interface: true
