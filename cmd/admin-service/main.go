@@ -7,14 +7,14 @@ import (
 	"os"
 	"time"
 
-	"ride-hail/internal/config"
-	"ride-hail/internal/pkg/server"
-	"ride-hail/internal/pkg/sqlc"
-	"ride-hail/internal/services"
+	"ride-hail/pkg/services"
 	"ride-hail/pkg/logger"
 	"ride-hail/pkg/postgres"
 	"ride-hail/pkg/runner"
+	"ride-hail/pkg/server"
 	"ride-hail/pkg/shutdown"
+	"ride-hail/services/admin/models"
+	"ride-hail/shared/config"
 )
 
 func main() {
@@ -52,7 +52,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	_ = sqlc.New(pgClient.Pool)
+	_ = models.New(pgClient.Pool)
 	slog.Info("Database initialized")
 
 	// Setup HTTP server for Admin Service
