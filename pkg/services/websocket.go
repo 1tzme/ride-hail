@@ -9,8 +9,8 @@ import (
 
 // WebSocketService wraps WebSocket manager as a Service
 type WebSocketService struct {
-	name    string
 	manager *server.Manager
+	name    string
 }
 
 // NewWebSocketService creates a new WebSocket service wrapper

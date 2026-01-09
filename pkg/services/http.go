@@ -11,8 +11,8 @@ import (
 
 // HTTPService wraps an HTTP server as a Service
 type HTTPService struct {
-	name   string
 	server *server.Server
+	name   string
 }
 
 // NewHTTPService creates a new HTTP service wrapper

@@ -12,12 +12,12 @@ import (
 type ClientList map[*Client]bool
 
 type Client struct {
-	id        uuid.UUID
 	conn      *websocket.Conn
 	manager   *Manager
 	inbound   chan []byte
 	outbound  chan []byte
 	closeOnce sync.Once
+	id        uuid.UUID
 }
 
 var (
@@ -65,7 +65,7 @@ func (c *Client) writeMessages() {
 	defer func() {
 		ticker.Stop()
 		c.close()
-		}()
+	}()
 
 	for {
 		select {

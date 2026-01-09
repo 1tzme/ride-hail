@@ -10,14 +10,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-
 )
 
 const (
-	timeFormat = "[15:04:05.000]"
-
-	reset = "\033[0m"
-
+	timeFormat   = "[15:04:05.000]"
+	reset        = "\033[0m"
 	black        = 30
 	red          = 31
 	green        = 32
@@ -51,27 +48,23 @@ func colorizer(colorCode int, v string) string {
 // colorized log messages for development use. It wraps the standard
 // slog.JSONHandler and transforms its output into a pretty format.
 type Handler struct {
-	handler         slog.Handler
+	handler slog.Handler
+	// Per-handler configuration
+	writer          io.Writer
 	replaceAttrFunc func([]string, slog.Attr) slog.Attr
-
 	// Shared state across WithAttrs/WithGroup instances for output synchronization.
 	// This ensures log lines from related handlers don't get interleaved.
-	buffer *bytes.Buffer
-	mutex  *sync.Mutex
-
-	// Per-handler configuration
-	writer           io.Writer
+	buffer           *bytes.Buffer
+	mutex            *sync.Mutex
+	encoder          Encoder
+	groups           []string
 	colorize         bool
 	outputEmptyAttrs bool
-	encoder          Encoder
-
-	groups []string
 }
 
 func (h *Handler) Enabled(ctx context.Context, level slog.Level) bool {
 	return h.handler.Enabled(ctx, level)
 }
-
 func (h *Handler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	return &Handler{
 		handler:          h.handler.WithAttrs(attrs),
@@ -85,7 +78,6 @@ func (h *Handler) WithAttrs(attrs []slog.Attr) slog.Handler {
 		groups:           h.groups,
 	}
 }
-
 func (h *Handler) WithGroup(name string) slog.Handler {
 	if name == "" {
 		return h
@@ -105,7 +97,6 @@ func (h *Handler) WithGroup(name string) slog.Handler {
 		groups:           newGroups,
 	}
 }
-
 func (h *Handler) computeAttrs(ctx context.Context, r slog.Record) (map[string]any, error) {
 	h.mutex.Lock()
 	defer func() {
@@ -115,7 +106,6 @@ func (h *Handler) computeAttrs(ctx context.Context, r slog.Record) (map[string]a
 	if err := h.handler.Handle(ctx, r); err != nil {
 		return nil, fmt.Errorf("error when calling inner handler's Handle: %w", err)
 	}
-
 	var attrs map[string]any
 	err := json.Unmarshal(h.buffer.Bytes(), &attrs)
 	if err != nil {
@@ -123,7 +113,6 @@ func (h *Handler) computeAttrs(ctx context.Context, r slog.Record) (map[string]a
 	}
 	return attrs, nil
 }
-
 func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	colorize := func(code int, value string) string {
 		return value
@@ -131,7 +120,6 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	if h.colorize {
 		colorize = colorizer
 	}
-
 	var level string
 	levelAttr := slog.Attr{
 		Key:   slog.LevelKey,
@@ -140,10 +128,8 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	if h.replaceAttrFunc != nil {
 		levelAttr = h.replaceAttrFunc([]string{}, levelAttr)
 	}
-
 	if !levelAttr.Equal(slog.Attr{}) {
 		level = levelAttr.Value.String() + ":"
-
 		if r.Level <= slog.LevelDebug {
 			level = colorize(magenta, level)
 		} else if r.Level <= slog.LevelInfo {
@@ -158,7 +144,6 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 			level = colorize(lightMagenta, level)
 		}
 	}
-
 	var timestamp string
 	timeAttr := slog.Attr{
 		Key:   slog.TimeKey,
@@ -170,7 +155,6 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	if !timeAttr.Equal(slog.Attr{}) {
 		timestamp = colorize(lightGray, timeAttr.Value.String())
 	}
-
 	var msg string
 	msgAttr := slog.Attr{
 		Key:   slog.MessageKey,
@@ -182,18 +166,15 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	if !msgAttr.Equal(slog.Attr{}) {
 		msg = colorize(cyan, msgAttr.Value.String())
 	}
-
 	// Add group prefix to message when groups exist
 	var groupPrefix string
 	if len(h.groups) > 0 {
 		groupPrefix = colorize(magenta, "["+strings.Join(h.groups, ".")+"]")
 	}
-
 	attrs, err := h.computeAttrs(ctx, r)
 	if err != nil {
 		return err
 	}
-
 	var attrsAsBytes []byte
 	if h.outputEmptyAttrs || len(attrs) > 0 {
 		switch h.encoder {
@@ -206,7 +187,6 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 			return fmt.Errorf("error when marshaling attrs: %w", err)
 		}
 	}
-
 	var parts []string
 	if len(timestamp) > 0 {
 		parts = append(parts, timestamp)
@@ -223,19 +203,15 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	if len(attrsAsBytes) > 0 {
 		parts = append(parts, colorize(darkGray, string(attrsAsBytes)))
 	}
-
 	out := strings.Join(parts, " ")
-
 	if h.writer != nil {
 		_, err = io.WriteString(h.writer, out+"\n")
 		if err != nil {
 			return err
 		}
 	}
-
 	return nil
 }
-
 func suppressDefaults(
 	next func([]string, slog.Attr) slog.Attr,
 ) func([]string, slog.Attr) slog.Attr {
@@ -270,7 +246,6 @@ func NewHandler(options ...Option) *Handler {
 			opt(&config)
 		}
 	}
-
 	buf := &bytes.Buffer{}
 	handler := &Handler{
 		buffer:           buf,
@@ -286,19 +261,16 @@ func NewHandler(options ...Option) *Handler {
 		replaceAttrFunc: config.ReplaceAttr,
 		mutex:           &sync.Mutex{},
 	}
-
 	return handler
 }
 
 type Option func(h *handlerOptions)
-
 
 func WithWriter(writer io.Writer) Option {
 	return func(h *handlerOptions) {
 		h.writer = writer
 	}
 }
-
 func WithColor(x ...bool) Option {
 	return func(h *handlerOptions) {
 		for i := range x {
@@ -313,7 +285,6 @@ func WithOutputEmptyAttrs(x ...bool) Option {
 		}
 	}
 }
-
 func WithEncoder(e Encoder) Option {
 	return func(h *handlerOptions) {
 		switch e {
@@ -324,7 +295,6 @@ func WithEncoder(e Encoder) Option {
 		}
 	}
 }
-
 func WithLevel(lvl slog.Leveler) Option {
 	return func(h *handlerOptions) {
 		h.Level = lvl

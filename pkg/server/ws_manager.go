@@ -20,14 +20,14 @@ var (
 )
 
 type Manager struct {
+	ctx          context.Context
 	clients      map[uuid.UUID]*Client
-	mu           sync.Mutex
-	wg           sync.WaitGroup
 	read         chan []byte
 	write        chan ResponseWs
-	ctx          context.Context
 	cancel       context.CancelFunc
+	wg           sync.WaitGroup
 	shutdownOnce sync.Once
+	mu           sync.Mutex
 }
 
 func NewManager() *Manager {
@@ -81,8 +81,8 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 }
 
 type ResponseWs struct {
-	ConsumerID uuid.UUID
 	Payload    []byte
+	ConsumerID uuid.UUID
 }
 
 func (m *Manager) StartWrite(ctx context.Context) {

@@ -32,21 +32,21 @@ type Consumer interface {
 
 type MessageConsumer struct {
 	client        *Client
+	handler       MessageHandler
+	stopChan      chan struct{}
 	queue         string
 	consumerTag   string
-	handler       MessageHandler
+	wg            sync.WaitGroup
 	prefetchCount int
 	maxRetries    int
 	workers       int
-	wg            sync.WaitGroup
-	stopChan      chan struct{}
 	once          sync.Once
 }
 
 type ConsumerConfig struct {
+	Handler       MessageHandler
 	Queue         string
 	ConsumerTag   string
-	Handler       MessageHandler
 	PrefetchCount int // Number of messages to prefetch (default: 10)
 	MaxRetries    int // Maximum number of retry attempts (default: 3)
 	Workers       int // Number of concurrent workers (default: 5)

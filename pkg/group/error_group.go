@@ -7,19 +7,16 @@ import (
 )
 
 type group struct {
-	cancel func(error)
-
-	wg sync.WaitGroup
-
-	errOnce sync.Once
 	err     error
+	cancel  func(error)
+	wg      sync.WaitGroup
+	errOnce sync.Once
 }
 
 func WithContext(ctx context.Context) (*group, context.Context) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	return &group{cancel: cancel}, ctx
 }
-
 func (g *group) Go(fn func() error) {
 	g.wg.Add(1)
 	go func() {
@@ -36,7 +33,6 @@ func (g *group) Go(fn func() error) {
 		}
 	}()
 }
-
 func (g *group) Wait() error {
 	g.wg.Wait()
 	if g.err != nil {

@@ -11,10 +11,10 @@ import (
 type ServiceConfig struct {
 	Database  DatabaseConfig
 	RabbitMQ  RabbitMQConfig
-	WebSocket WebSocketConfig
-	Services  ServicesConfig
 	LogLevel  string
 	Env       string
+	Services  ServicesConfig
+	WebSocket WebSocketConfig
 }
 
 // DatabaseConfig holds database connection parameters

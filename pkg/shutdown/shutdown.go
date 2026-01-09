@@ -11,9 +11,9 @@ import (
 
 // GracefulShutdown handles graceful shutdown of services
 type GracefulShutdown struct {
-	timeout  time.Duration
 	handlers []func(context.Context) error
 	signals  []os.Signal
+	timeout  time.Duration
 }
 
 // New creates a new GracefulShutdown instance
