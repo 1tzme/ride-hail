@@ -18,8 +18,9 @@ type RideApi struct {
 func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
 
 	wsManager := server.NewManager()
+
 	authMiddleware := middleware.NewAuthMiddleware(authService)
-	handler := newHandler(*ride)
+	handler := newHandler(ride, wsManager, authService)
 
 	api := &RideApi{
 		websocketManager: wsManager,
@@ -37,6 +38,9 @@ func (r *RideApi) Start() error {
 	mux := http.NewServeMux()
 
 	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, r.authMiddleware)
+
+	mux.Handle("POST /sign_up", middleware.LoggingMiddleware(r.handler.signUp))
+	mux.Handle("POST /login", middleware.LoggingMiddleware(r.handler.login))
 
 	mux.Handle("POST /rides", chain(r.handler.create))
 	mux.Handle("POST /rides/{id}/cancel", chain(r.handler.cancel))

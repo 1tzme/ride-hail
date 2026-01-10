@@ -14,7 +14,6 @@ type AdminApi struct {
 }
 
 func NewAdminApi(authService *auth.AuthService, adminService *AdminService, port string) *AdminApi {
-
 	authMiddleware := middleware.NewAuthMiddleware(authService)
 	handler := newHandler(*adminService)
 
