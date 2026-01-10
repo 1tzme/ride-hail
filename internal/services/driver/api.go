@@ -1,33 +1,56 @@
 package driver
 
 import (
+	"context"
 	"net/http"
+	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/pkg/server"
 )
 
 type DriverApi struct {
-	logMiddleware  middleware.Middleware
-	authMiddleware middleware.Middleware
-	handler        handler
+	websocketManager *server.Manager
+	authMiddleware   middleware.Middleware
+	handler          *handler
+	server           *http.Server
 }
 
-func (d *DriverApi) Serve() http.Handler {
+func NewDriverApi(authService *auth.AuthService, driverService *DriverService, port string) *DriverApi {
+
+	wsManager := server.NewManager()
+	authMiddleware := middleware.NewAuthMiddleware(authService)
+	handler := newHandler(*driverService)
+
+	api := &DriverApi{
+		websocketManager: wsManager,
+		authMiddleware:   authMiddleware.Middleware,
+		handler:          handler,
+		server: &http.Server{
+			Addr: ":" + port,
+		},
+	}
+	return api
+}
+
+func (d *DriverApi) Start() error {
 	mux := http.NewServeMux()
 
-	var mws []middleware.Middleware
-	if d.logMiddleware != nil {
-		mws = append(mws, d.logMiddleware)
-	}
-	if d.authMiddleware != nil {
-		mws = append(mws, d.authMiddleware)
-	}
-	chain := middleware.CreateMiddlewareChain(mws...)
+	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, d.authMiddleware)
 
-	// Driver actions
-	mux.Handle("POST /drivers/", chain(http.HandlerFunc(d.handler.driverSubrouter)))
+	mux.Handle("POST /drivers/{driver_id}/online", chain(d.handler.online))
+	mux.Handle("POST /drivers/{driver_id}/offline", chain(d.handler.offline))
+	mux.Handle("POST /drivers/{driver_id}/location", chain(d.handler.location))
+	mux.Handle("POST /drivers/{driver_id}/start", chain(d.handler.start))
+	mux.Handle("POST /drivers/{driver_id}/complete", chain(d.handler.complete))
+	mux.Handle("GET /ws/drivers/{id}", chain(d.handler.websocket))
 
-	// Driver WebSocket endpoint
-	mux.Handle("GET /ws/drivers/", chain(http.HandlerFunc(d.handler.driverWsSubrouter)))
+	d.server.Handler = mux
+	return d.server.ListenAndServe()
+}
 
-	return mux
+func (d *DriverApi) StopServer(ctx context.Context) error {
+	return d.server.Shutdown(ctx)
+}
+func (d *DriverApi) GetWebsocketManager() *server.Manager {
+	return d.websocketManager
 }

@@ -1,13 +1,30 @@
 package middleware
 
-import "net/http"
+import (
+	"net/http"
+	"ride-hail/internal/auth"
+)
 
-func AuthMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Placeholder for authentication logic
-		// In a real implementation, you would verify tokens or session data here
+type AuthMiddleware struct {
+	authService *auth.AuthService
+}
 
-		// For now, just call the next handler
+func NewAuthMiddleware(authService *auth.AuthService) *AuthMiddleware {
+	return &AuthMiddleware{
+		authService: authService,
+	}
+}
+
+func (am *AuthMiddleware) Middleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Authentication logic goes here
+		// For example, extract token from headers and validate
+
+		// If authentication fails, return an error response
+		// w.WriteHeader(http.StatusUnauthorized)
+		// return
+
+		// If authentication succeeds, call the next handler
 		next.ServeHTTP(w, r)
-	})
+	}
 }

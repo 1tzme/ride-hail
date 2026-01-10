@@ -29,7 +29,7 @@ func NewInfraDeps(opts ...infraOption) (*InfraDeps, error) {
 	return deps, nil
 }
 
-func WithPostgres(ctx context.Context, config config.ServiceConfig) infraOption {
+func WithPostgres(ctx context.Context, config config.Config) infraOption {
 	return func(deps *InfraDeps) error {
 
 		poolConfig, err := pgxpool.ParseConfig(
@@ -64,7 +64,7 @@ func WithPostgres(ctx context.Context, config config.ServiceConfig) infraOption 
 	}
 }
 
-func WithRabbit(ctx context.Context, config config.ServiceConfig) infraOption {
+func WithRabbit(ctx context.Context, config config.Config) infraOption {
 	return func(deps *InfraDeps) error {
 
 		conn, err := amqp.DialConfig(

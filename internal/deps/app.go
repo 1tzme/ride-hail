@@ -1,15 +1,19 @@
 package deps
 
 import (
+	"fmt"
+	"ride-hail/internal/auth"
 	"ride-hail/internal/services/admin"
 	"ride-hail/internal/services/driver"
 	"ride-hail/internal/services/ride"
+	"ride-hail/pkg/sqlc"
 )
 
 type AppDeps struct {
-	RideService   ride.RideService
-	DriverService driver.DriverService
-	AdminService  admin.AdminService
+	AuthService   *auth.AuthService
+	RideService   *ride.RideService
+	DriverService *driver.DriverService
+	AdminService  *admin.AdminService
 }
 
 type appOption func(*AppDeps) error
@@ -24,4 +28,47 @@ func NewAppDeps(opts ...appOption) (*AppDeps, error) {
 	}
 
 	return deps, nil
+}
+
+func WithAuthService(infra *InfraDeps) appOption {
+	return func(deps *AppDeps) error {
+		if infra.Pool == nil {
+			return fmt.Errorf("missing dependencies for AuthService")
+		}
+		deps.AuthService = auth.NewAuthService(*sqlc.New(infra.Pool))
+		return nil
+	}
+}
+
+func WithRideService(infra *InfraDeps) appOption {
+	return func(deps *AppDeps) error {
+		if infra.Pool == nil || infra.Rabbit == nil || deps.AuthService == nil {
+			return fmt.Errorf("missing dependencies for RideService")
+		}
+
+		deps.RideService = ride.NewRideService()
+		return nil
+	}
+}
+
+func WithDriverService(infra *InfraDeps) appOption {
+	return func(deps *AppDeps) error {
+		if infra.Pool == nil || infra.Rabbit == nil || deps.AuthService == nil {
+			return fmt.Errorf("missing dependencies for DriverService")
+		}
+		deps.DriverService = driver.NewDriverService()
+		return nil
+	}
+}
+
+func WithAdminService(infra *InfraDeps) appOption {
+	{
+		return func(deps *AppDeps) error {
+			if infra.Pool == nil || deps.AuthService == nil {
+				return fmt.Errorf("missing dependencies for AdminService")
+			}
+			deps.AdminService = admin.NewAdminService()
+			return nil
+		}
+	}
 }

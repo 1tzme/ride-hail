@@ -1,30 +1,43 @@
 package admin
 
 import (
+	"context"
 	"net/http"
+	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 )
 
 type AdminApi struct {
-	logMiddleware  middleware.Middleware
 	authMiddleware middleware.Middleware
 	handler        handler
+	server         http.Server
 }
 
-func (a *AdminApi) Serve() http.Handler {
+func NewAdminApi(authService *auth.AuthService, adminService *AdminService, port string) *AdminApi {
+
+	authMiddleware := middleware.NewAuthMiddleware(authService)
+	handler := newHandler(*adminService)
+
+	api := &AdminApi{
+		authMiddleware: authMiddleware.Middleware,
+		handler:        *handler,
+		server: http.Server{
+			Addr: ":" + port,
+		},
+	}
+	return api
+}
+
+func (a *AdminApi) Start() error {
 	mux := http.NewServeMux()
+	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, a.authMiddleware)
 
-	var mws []middleware.Middleware
-	if a.logMiddleware != nil {
-		mws = append(mws, a.logMiddleware)
-	}
-	if a.authMiddleware != nil {
-		mws = append(mws, a.authMiddleware)
-	}
-	chain := middleware.CreateMiddlewareChain(mws...)
+	mux.Handle("GET /admin/overview", chain(a.handler.overview))
+	mux.Handle("GET /admin/rides/active", chain(a.handler.active))
+	a.server.Handler = mux
+	return a.server.ListenAndServe()
+}
 
-	mux.Handle("GET /admin/overview", chain(http.HandlerFunc(a.handler.getOverview)))
-	mux.Handle("GET /admin/rides/active", chain(http.HandlerFunc(a.handler.getActiveRides)))
-
-	return mux
+func (a *AdminApi) StopServer(ctx context.Context) error {
+	return a.server.Shutdown(ctx)
 }

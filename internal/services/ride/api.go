@@ -1,36 +1,57 @@
 package ride
 
 import (
+	"context"
 	"net/http"
+	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 	"ride-hail/pkg/server"
 )
 
 type RideApi struct {
-	websocket      server.Manager
-	logMiddleware  middleware.Middleware
-	authMiddleware middleware.Middleware
-	handler        handler
+	websocketManager *server.Manager
+	authMiddleware  middleware.Middleware
+	handler         *handler
+	server          *http.Server
 }
 
-func (r *RideApi) Serve() http.Handler {
+func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
+
+	wsManager := server.NewManager()
+	authMiddleware := middleware.NewAuthMiddleware(authService)
+	handler := newHandler(*ride)
+
+	api := &RideApi{
+		websocketManager: wsManager,
+		authMiddleware:  authMiddleware.Middleware,
+		handler:         handler,
+		server: &http.Server{
+			Addr: ":" + port,
+		},
+	}
+	return api
+
+}
+
+func (r *RideApi) Start() error {
 	mux := http.NewServeMux()
 
-	var mws []middleware.Middleware
-	if r.logMiddleware != nil {
-		mws = append(mws, r.logMiddleware)
-	}
-	if r.authMiddleware != nil {
-		mws = append(mws, r.authMiddleware)
-	}
-	chain := middleware.CreateMiddlewareChain(mws...)
+	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, r.authMiddleware)
 
-	mux.Handle("POST /rides", chain(http.HandlerFunc(r.handler.createRide)))
+	mux.Handle("POST /rides", chain(r.handler.create))
+	mux.Handle("POST /rides/{id}/cancel", chain(r.handler.cancel))
 
-	mux.Handle("POST /rides/", chain(http.HandlerFunc(r.handler.rideSubrouter)))
+	mux.Handle("GET /ws/passengers/{id}", chain(r.handler.websocket))
 
-	// Passenger WebSocket endpoint
-	mux.Handle("GET /ws/passengers/", chain(http.HandlerFunc(r.handler.passengerWsSubrouter)))
+	r.server.Handler = mux
+	return r.server.ListenAndServe()
+}
 
-	return mux
+
+func (r *RideApi) StopServer(ctx context.Context) error {
+	return r.server.Shutdown(ctx)
+}
+
+func (r *RideApi) GetWebsocketManager() *server.Manager {
+	return r.websocketManager
 }

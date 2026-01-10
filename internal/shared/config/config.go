@@ -7,13 +7,13 @@ import (
 	"strconv"
 )
 
-// ServiceConfig holds all service configurations
-type ServiceConfig struct {
+// Config holds all service configurations
+type Config struct {
 	Database  DatabaseConfig
 	RabbitMQ  RabbitMQConfig
 	LogLevel  string
 	Env       string
-	Services  ServicesConfig
+	Ports     Ports
 	WebSocket WebSocketConfig
 }
 
@@ -39,15 +39,27 @@ type WebSocketConfig struct {
 	Port int
 }
 
-// ServicesConfig holds service port configurations
-type ServicesConfig struct {
+// Ports holds service port configurations
+type Ports struct {
 	RideService           int
 	DriverLocationService int
 	AdminService          int
 }
 
+func (s Ports) Ride() string {
+	return fmt.Sprintf("%d", s.RideService)
+}
+
+func (s Ports) DriverLocation() string {
+	return fmt.Sprintf("%d", s.DriverLocationService)
+}
+
+func (s Ports) Admin() string {
+	return fmt.Sprintf("%d", s.AdminService)
+}
+
 // LoadConfig loads configuration from environment variables or config.yaml
-func LoadConfig() (*ServiceConfig, error) {
+func LoadConfig() (*Config, error) {
 	// Try to load from config.yaml first
 	if _, err := os.Stat("config.yaml"); err == nil {
 		return LoadConfigFromYAML("config.yaml")
@@ -58,21 +70,21 @@ func LoadConfig() (*ServiceConfig, error) {
 }
 
 // LoadConfigFromYAML loads configuration from a YAML file
-func LoadConfigFromYAML(path string) (*ServiceConfig, error) {
+func LoadConfigFromYAML(path string) (*Config, error) {
 	data, err := utils.ParseYAML(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse YAML: %w", err)
 	}
 
-	cfg := &ServiceConfig{}
+	cfg := &Config{}
 
 	// Parse database config
 	if db, ok := data["database"].(map[string]interface{}); ok {
 		cfg.Database.Host = getStringFromMap(db, "host", "localhost")
 		cfg.Database.Port = getStringFromMap(db, "port", "5432")
-		cfg.Database.User = getStringFromMap(db, "user", "ridehail_user")
-		cfg.Database.Password = getStringFromMap(db, "password", "ridehail_pass")
-		cfg.Database.Database = getStringFromMap(db, "database", "ridehail_db")
+		cfg.Database.User = getStringFromMap(db, "user", "postgres")
+		cfg.Database.Password = getStringFromMap(db, "password", "postgres")
+		cfg.Database.Database = getStringFromMap(db, "database", "ride-hail")
 	}
 
 	// Parse RabbitMQ config
@@ -90,9 +102,9 @@ func LoadConfigFromYAML(path string) (*ServiceConfig, error) {
 
 	// Parse services config
 	if services, ok := data["services"].(map[string]interface{}); ok {
-		cfg.Services.RideService = getIntFromMap(services, "ride_service", 3000)
-		cfg.Services.DriverLocationService = getIntFromMap(services, "driver_location_service", 3001)
-		cfg.Services.AdminService = getIntFromMap(services, "admin_service", 3004)
+		cfg.Ports.RideService = getIntFromMap(services, "ride_service", 3000)
+		cfg.Ports.DriverLocationService = getIntFromMap(services, "driver_location_service", 3001)
+		cfg.Ports.AdminService = getIntFromMap(services, "admin_service", 3004)
 	}
 
 	// Parse application config
@@ -103,7 +115,7 @@ func LoadConfigFromYAML(path string) (*ServiceConfig, error) {
 }
 
 // LoadConfigFromEnv loads configuration from environment variables
-func LoadConfigFromEnv() (*ServiceConfig, error) {
+func LoadConfigFromEnv() (*Config, error) {
 	// Parse integer ports
 	wsPort, err := strconv.Atoi(utils.GetEnv("WS_PORT", "8080"))
 	if err != nil {
@@ -125,13 +137,13 @@ func LoadConfigFromEnv() (*ServiceConfig, error) {
 		return nil, fmt.Errorf("invalid ADMIN_SERVICE_PORT: %w", err)
 	}
 
-	return &ServiceConfig{
+	return &Config{
 		Database: DatabaseConfig{
 			Host:     utils.GetEnv("DB_HOST", "localhost"),
 			Port:     utils.GetEnv("DB_PORT", "5432"),
-			User:     utils.GetEnv("DB_USER", "ridehail_user"),
-			Password: utils.GetEnv("DB_PASSWORD", "ridehail_pass"),
-			Database: utils.GetEnv("DB_NAME", "ridehail_db"),
+			User:     utils.GetEnv("DB_USER", "postgres"),
+			Password: utils.GetEnv("DB_PASSWORD", "postgres"),
+			Database: utils.GetEnv("DB_NAME", "ride-hail"),
 		},
 		RabbitMQ: RabbitMQConfig{
 			Host:     utils.GetEnv("RABBITMQ_HOST", "localhost"),
@@ -142,7 +154,7 @@ func LoadConfigFromEnv() (*ServiceConfig, error) {
 		WebSocket: WebSocketConfig{
 			Port: wsPort,
 		},
-		Services: ServicesConfig{
+		Ports: Ports{
 			RideService:           ridePort,
 			DriverLocationService: driverPort,
 			AdminService:          adminPort,
@@ -177,7 +189,7 @@ func getIntFromMap(m map[string]interface{}, key string, defaultVal int) int {
 }
 
 // Validate checks if the configuration is valid
-func (c *ServiceConfig) Validate() error {
+func (c *Config) Validate() error {
 	if c.Database.Host == "" {
 		return fmt.Errorf("database host is required")
 	}
@@ -190,20 +202,20 @@ func (c *ServiceConfig) Validate() error {
 	if c.WebSocket.Port < 1 || c.WebSocket.Port > 65535 {
 		return fmt.Errorf("websocket port must be between 1 and 65535")
 	}
-	if c.Services.RideService < 1 || c.Services.RideService > 65535 {
+	if c.Ports.RideService < 1 || c.Ports.RideService > 65535 {
 		return fmt.Errorf("ride service port must be between 1 and 65535")
 	}
-	if c.Services.DriverLocationService < 1 || c.Services.DriverLocationService > 65535 {
+	if c.Ports.DriverLocationService < 1 || c.Ports.DriverLocationService > 65535 {
 		return fmt.Errorf("driver location service port must be between 1 and 65535")
 	}
-	if c.Services.AdminService < 1 || c.Services.AdminService > 65535 {
+	if c.Ports.AdminService < 1 || c.Ports.AdminService > 65535 {
 		return fmt.Errorf("admin service port must be between 1 and 65535")
 	}
 	return nil
 }
 
 // DatabaseConnString returns the PostgreSQL connection string
-func (c *ServiceConfig) DatabaseConnString() string {
+func (c *Config) DatabaseConnString() string {
 	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s",
 		c.Database.User,
 		c.Database.Password,
@@ -214,7 +226,7 @@ func (c *ServiceConfig) DatabaseConnString() string {
 }
 
 // RabbitMQURL returns the RabbitMQ connection URL
-func (c *ServiceConfig) RabbitMQURL() string {
+func (c *Config) RabbitMQURL() string {
 	return fmt.Sprintf("amqp://%s:%s@%s:%s/",
 		c.RabbitMQ.User,
 		c.RabbitMQ.Password,

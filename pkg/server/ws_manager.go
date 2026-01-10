@@ -56,12 +56,17 @@ func (m *Manager) removeClient(c uuid.UUID) {
 
 func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
+
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte("failed to upgrade connection"))
 		return
 	}
-	client := NewClient(uuid.New(), conn, m)
+
+	id := r.Context().Value("id").(uuid.UUID)
+	slog.Info("WebSocket connection established", "client_id", id)
+
+	client := NewClient(id, conn, m)
 	m.addClient(client)
 	m.wg.Add(3)
 	go func() {

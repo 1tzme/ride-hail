@@ -1,4 +1,4 @@
-package user
+package auth
 
 import (
 	"context"
@@ -24,22 +24,17 @@ type LoginInput struct {
 	Password string `json:"password" binding:"required,min=8,max=64"`
 }
 
-type AuthService interface {
-	SignUp(ctx context.Context, input RegisterInput, role core.UserRole) (string, error)
-	LogIn(ctx context.Context, input LoginInput) (string, error)
-}
-
-type authService struct {
+type AuthService struct {
 	queries sqlc.Queries
 }
 
-func NewAuthService(queries sqlc.Queries) AuthService {
-	return &authService{
+func NewAuthService(queries sqlc.Queries) *AuthService {
+	return &AuthService{
 		queries: queries,
 	}
 }
 
-func (s *authService) SignUp(ctx context.Context, input RegisterInput, role core.UserRole) (string, error) {
+func (s *AuthService) SignUp(ctx context.Context, input RegisterInput, role core.UserRole) (string, error) {
 	hashedPassword, salt, err := hashPassword(input.Password)
 	if err != nil {
 		return "", err
@@ -66,7 +61,7 @@ func (s *authService) SignUp(ctx context.Context, input RegisterInput, role core
 	return token, nil
 }
 
-func (s *authService) LogIn(ctx context.Context, input LoginInput) (string, error) {
+func (s *AuthService) LogIn(ctx context.Context, input LoginInput) (string, error) {
 	inputEmail := input.Email
 
 	user, err := s.queries.GetUserByEmail(ctx, inputEmail)
@@ -93,6 +88,6 @@ func (s *authService) LogIn(ctx context.Context, input LoginInput) (string, erro
 	return token, nil
 }
 
-func (s *authService) ParseToken(tokenStr string) (JWTClaims, error) {
+func (s *AuthService) ParseToken(tokenStr string) (JWTClaims, error) {
 	return parseToken(tokenStr)
 }
