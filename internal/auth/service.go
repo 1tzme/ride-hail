@@ -70,7 +70,7 @@ func (s *AuthService) LogIn(ctx context.Context, input LoginInput) (string, erro
 		return "", ErrUserNotFound
 	}
 
-	isValid := verifyPassword(input.Password, user.PasswordHash, user.Salt)
+	isValid := verifyPassword(input.Password, user.Salt, user.PasswordHash)
 
 	if !isValid {
 		return "", ErrInvalidCredentials
