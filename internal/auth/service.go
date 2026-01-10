@@ -3,8 +3,8 @@ package user
 import (
 	"context"
 	"fmt"
+	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/sqlc"
-	"ride-hail/shared/core"
 )
 
 var (

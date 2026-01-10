@@ -3,7 +3,7 @@ package deps
 import (
 	"context"
 	"fmt"
-	"ride-hail/shared/config"
+	"ride-hail/internal/shared/config"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -76,7 +76,6 @@ func WithRabbit(ctx context.Context, config config.ServiceConfig) infraOption {
 				Locale:    "en_US",
 				Dial:      amqp.DefaultDial(5 * time.Second),
 			},
-
 		)
 
 		if err != nil {

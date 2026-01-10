@@ -1,9 +1,9 @@
 package deps
 
 import (
-	"ride-hail/services/admin"
-	"ride-hail/services/driver"
-	"ride-hail/services/ride"
+	"ride-hail/internal/services/admin"
+	"ride-hail/internal/services/driver"
+	"ride-hail/internal/services/ride"
 )
 
 type AppDeps struct {

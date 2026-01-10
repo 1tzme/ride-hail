@@ -26,7 +26,6 @@ func ParseYAML(path string) (map[string]interface{}, error) {
 		spaceCount := len(line) - len(strings.TrimLeft(line, " "))
 		line = strings.TrimLeft(line, " ")
 
-		// вернуться на нужный уровень вложенности
 		for len(indents) > 1 && spaceCount <= indents[len(indents)-1] {
 			stack = stack[:len(stack)-1]
 			indents = indents[:len(indents)-1]
@@ -34,7 +33,7 @@ func ParseYAML(path string) (map[string]interface{}, error) {
 
 		parts := strings.SplitN(line, ":", 2)
 		if len(parts) < 2 {
-			continue // пропускаем строки без :
+			continue
 		}
 
 		key := strings.TrimSpace(parts[0])
@@ -42,12 +41,11 @@ func ParseYAML(path string) (map[string]interface{}, error) {
 
 		current := stack[len(stack)-1]
 
-		// ключ без значения -> вложенный объект
 		if value == "" {
 			newObj := map[string]interface{}{}
 			current[key] = newObj
 			stack = append(stack, newObj)
-			indents = append(indents, spaceCount+1) // следующий уровень должен быть глубже
+			indents = append(indents, spaceCount+1)
 			continue
 		}
 
