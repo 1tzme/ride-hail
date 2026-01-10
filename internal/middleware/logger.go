@@ -32,7 +32,7 @@ func LoggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		requestGroup := slog.String("method", r.Method)
 		urlGroup := slog.String("url", r.URL.Path)
 		responseStatus := slog.Int("status", wrapped.status)
-		durationGroup := slog.Duration("duration", duration)
+		durationGroup := slog.Int64("duration_ms", duration.Milliseconds())
 
 		if wrapped.status >= 400 {
 			slog.Error("HTTP request completed with error", requestGroup, urlGroup, responseStatus, durationGroup)

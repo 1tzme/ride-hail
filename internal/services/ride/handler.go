@@ -57,6 +57,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte(token))
 }
+
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
 	var input auth.LoginInput
 	data, err := io.ReadAll(r.Body)
@@ -75,7 +76,7 @@ func (h handler) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to login: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(token))
 }
-
