@@ -8,6 +8,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"ride-hail/internal/middleware"
 	"ride-hail/pkg/uuid"
 )
 
@@ -63,10 +64,15 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id := r.Context().Value("id").(uuid.UUID)
-	slog.Info("WebSocket connection established", "client_id", id)
+	claims, ok := middleware.GetUserFromContext(r.Context())
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte("unauthorized"))
+		return
+	}
+	slog.Info("WebSocket connection established", "client_id", claims.UserID)
 
-	client := NewClient(id, conn, m)
+	client := NewClient(claims.UserID, conn, m)
 	m.addClient(client)
 	m.wg.Add(3)
 	go func() {

@@ -11,6 +11,7 @@ var (
 	ErrUserNotFound       = fmt.Errorf("user not found")
 	ErrInvalidCredentials = fmt.Errorf("invalid credentials")
 	ErrFailedToCreateUser = fmt.Errorf("failed to create user")
+	ErrUnauthorized       = fmt.Errorf("unauthorized")
 )
 
 type RegisterInput struct {
@@ -53,7 +54,7 @@ func (s *AuthService) SignUp(ctx context.Context, input RegisterInput, role core
 		return "", err
 	}
 	token, err := generateToken(JWTClaims{
-		UserID: user.ID.String(),
+		UserID: user.ID,
 		Email:  user.Email,
 		Role:   user.Role,
 	})
@@ -76,7 +77,7 @@ func (s *AuthService) LogIn(ctx context.Context, input LoginInput) (string, erro
 	}
 
 	token, err := generateToken(JWTClaims{
-		UserID: user.ID.String(),
+		UserID: user.ID,
 		Email:  user.Email,
 		Role:   user.Role,
 	})

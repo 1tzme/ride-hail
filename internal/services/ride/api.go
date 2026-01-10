@@ -19,12 +19,12 @@ func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *
 
 	wsManager := server.NewManager()
 
-	authMiddleware := middleware.NewAuthMiddleware(authService)
+	authMiddleware := middleware.AuthMiddleware(*authService)
 	handler := newHandler(ride, wsManager, authService)
 
 	api := &RideApi{
 		websocketManager: wsManager,
-		authMiddleware:  authMiddleware.Middleware,
+		authMiddleware:  authMiddleware,
 		handler:         handler,
 		server: &http.Server{
 			Addr: ":" + port,

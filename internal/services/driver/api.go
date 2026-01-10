@@ -18,12 +18,12 @@ type DriverApi struct {
 func NewDriverApi(authService *auth.AuthService, driverService *DriverService, port string) *DriverApi {
 
 	wsManager := server.NewManager()
-	authMiddleware := middleware.NewAuthMiddleware(authService)
+	authMiddleware := middleware.AuthMiddleware(*authService)
 	handler := newHandler(*driverService)
 
 	api := &DriverApi{
 		websocketManager: wsManager,
-		authMiddleware:   authMiddleware.Middleware,
+		authMiddleware:   authMiddleware,
 		handler:          handler,
 		server: &http.Server{
 			Addr: ":" + port,

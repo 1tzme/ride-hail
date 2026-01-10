@@ -2,13 +2,14 @@ package auth
 
 import (
 	"errors"
+	"ride-hail/pkg/uuid"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
 type JWTClaims struct {
-	UserID string
+	UserID uuid.UUID
 	Email  string
 	Role   string
 	jwt.RegisteredClaims

@@ -1,30 +1,60 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"ride-hail/internal/auth"
+	"strings"
 )
 
-type AuthMiddleware struct {
-	authService *auth.AuthService
-}
+type contextKey string
 
-func NewAuthMiddleware(authService *auth.AuthService) *AuthMiddleware {
-	return &AuthMiddleware{
-		authService: authService,
+const (
+	UserContextKey contextKey = "claims"
+)
+
+func AuthMiddleware(authService auth.AuthService) Middleware {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			authHeader := r.Header.Get("Authorization")
+
+			if authHeader == "" {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+
+			if !strings.HasPrefix(authHeader, "Bearer ") {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+
+			token := strings.TrimPrefix(authHeader, "Bearer ")
+
+			if token == "" {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+
+			session, err := authService.ParseToken(token)
+
+			if err != nil {
+				if err == auth.ErrUnauthorized {
+					http.Error(w, "Unauthorized", http.StatusUnauthorized)
+					return
+				}
+
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+
+			ctx = context.WithValue(ctx, UserContextKey, session)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
 	}
 }
 
-func (am *AuthMiddleware) Middleware(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Authentication logic goes here
-		// For example, extract token from headers and validate
-
-		// If authentication fails, return an error response
-		// w.WriteHeader(http.StatusUnauthorized)
-		// return
-
-		// If authentication succeeds, call the next handler
-		next.ServeHTTP(w, r)
-	}
+func GetUserFromContext(ctx context.Context) (auth.JWTClaims, bool) {
+	user, ok := ctx.Value(UserContextKey).(auth.JWTClaims)
+	return user, ok
 }

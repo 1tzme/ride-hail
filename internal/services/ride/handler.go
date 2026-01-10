@@ -25,14 +25,17 @@ func newHandler(service *RideService, manager *server.Manager, auth *auth.AuthSe
 
 func (h handler) create(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
+	w.Write([]byte("create ride endpoint not implemented"))
 }
 
 func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
+	w.Write([]byte("cancel ride endpoint not implemented"))
 }
 
 func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
+	w.Write([]byte("ride websocket endpoint not implemented"))
 }
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
