@@ -42,14 +42,24 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if claims.Role != core.UserRoleAdmin.String() {
+		slog.Warn("unauthorized admin access attempt",
+			slog.String("user_id", claims.UserID.String()),
+			slog.String("role", claims.Role))
 		http.Error(w, "Forbidden: Admin access required", http.StatusForbidden)
 		return
 	}
 
+	// Audit log: Admin accessed overview
+	slog.Info("admin accessed system overview",
+		slog.String("admin_id", claims.UserID.String()),
+		slog.String("action", "view_overview"))
+
 	// Get system metrics
 	metrics, err := h.service.GetSystemMetrics(ctx)
 	if err != nil {
-		slog.Error("Failed to get system metrics", slog.String("error", err.Error()))
+		slog.Error("Failed to get system metrics",
+			slog.String("admin_id", claims.UserID.String()),
+			slog.String("error", err.Error()))
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -57,7 +67,9 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 	// Get driver distribution
 	driverDist, err := h.service.GetDriverDistribution(ctx)
 	if err != nil {
-		slog.Error("Failed to get driver distribution", slog.String("error", err.Error()))
+		slog.Error("Failed to get driver distribution",
+			slog.String("admin_id", claims.UserID.String()),
+			slog.String("error", err.Error()))
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -91,6 +103,9 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if claims.Role != core.UserRoleAdmin.String() {
+		slog.Warn("unauthorized admin access attempt to active rides",
+			slog.String("user_id", claims.UserID.String()),
+			slog.String("role", claims.Role))
 		http.Error(w, "Forbidden: Admin access required", http.StatusForbidden)
 		return
 	}
@@ -114,10 +129,21 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Audit log: Admin accessed active rides
+	slog.Info("admin accessed active rides list",
+		slog.String("admin_id", claims.UserID.String()),
+		slog.String("action", "view_active_rides"),
+		slog.Int("page", page),
+		slog.Int("page_size", pageSize))
+
 	// Get active rides
 	rides, totalCount, err := h.service.GetActiveRides(ctx, page, pageSize)
 	if err != nil {
-		slog.Error("Failed to get active rides", slog.String("error", err.Error()))
+		slog.Error("Failed to get active rides",
+			slog.String("admin_id", claims.UserID.String()),
+			slog.Int("page", page),
+			slog.Int("page_size", pageSize),
+			slog.String("error", err.Error()))
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
