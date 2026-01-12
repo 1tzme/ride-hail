@@ -62,13 +62,11 @@ func WithDriverService(infra *InfraDeps) appOption {
 }
 
 func WithAdminService(infra *InfraDeps) appOption {
-	{
-		return func(deps *AppDeps) error {
-			if infra.Pool == nil || deps.AuthService == nil {
-				return fmt.Errorf("missing dependencies for AdminService")
-			}
-			deps.AdminService = admin.NewAdminService()
-			return nil
+	return func(deps *AppDeps) error {
+		if infra.Pool == nil || deps.AuthService == nil {
+			return fmt.Errorf("missing dependencies for AdminService")
 		}
+		deps.AdminService = admin.NewAdminService(sqlc.New(infra.Pool))
+		return nil
 	}
 }

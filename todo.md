@@ -39,6 +39,71 @@
 
 ---
 
+<<<<<<< Updated upstream
+=======
+## 🎯 Keneke's Focus: Admin Service Implementation
+
+### Overview
+The Admin Service provides monitoring and analytics capabilities for the ride-hail platform. It's the least complex of the three services since it's primarily read-only with no WebSocket connections or message queue consumers.
+
+### What You Need to Implement:
+
+#### 1. **Handler: GET `/admin/overview` - System Metrics Dashboard**
+
+**Prerequisites:**
+- Database queries via `sqlc.Queries` (already available)
+- DTOs are complete (`OverviewResponse`, `SystemMetrics`)
+
+### Dependencies & Prerequisites:
+
+✅ **Already Complete:**
+- Admin service structure (`cmd/main.go`, runner)
+- Routing and middleware integration
+- DTOs with proper structure
+- SQLC queries: `GetRideStats`, `GetSystemStats`, `GetRideWithDetails`
+- Auth middleware (automatic role extraction)
+
+⚠️ **You Need to Check:**
+1. Database connection available in service (`h.service.queries`)
+2. Admin role constant exists in `core.UserRole`
+3. SQLC queries are generated (run `sqlc generate` if needed)
+
+### Step-by-Step Action Plan:
+
+**Day 1: Setup & Overview Endpoint**
+1. [x] Update `AdminService` struct to hold `queries *sqlc.Queries`
+2. [x] Update `NewAdminService()` constructor
+3. [x] Implement `overview()` handler:
+   - [x] Query ride stats
+   - [x] Query driver stats
+   - [x] Build response
+4. [ ] Test with curl/Postman
+
+**Day 2: Active Rides Endpoint**
+5. [x] Implement `active()` handler:
+   - [x] Parse pagination params
+   - [x] Query active rides
+   - [x] Transform to DTOs
+   - [x] Return paginated response
+6. [ ] Test pagination edge cases
+
+**Day 3: Polish & Testing**
+7. [ ] Add error handling for all database queries
+8. [ ] Add logging for admin actions (audit trail)
+9. [ ] Write unit tests
+10. [ ] Integration test with real database
+
+### Success Criteria:
+- [ ] GET `/admin/overview` returns system metrics
+- [ ] GET `/admin/rides/active` returns paginated list
+- [ ] Non-admin users get 403 Forbidden
+- [ ] All responses are valid JSON
+- [ ] No panics or database errors
+- [ ] Response times < 500ms
+
+---
+
+>>>>>>> Stashed changes
 ## Phase 1: Core Infrastructure & Configuration (Partially Complete)
 
 ### 1.1 Database Layer
