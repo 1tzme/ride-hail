@@ -31,7 +31,7 @@ func AdminRun(ctx context.Context, config config.Config) error {
 	}
 
 	api, err := deps.NewApiDeps(
-		deps.WithDriverApi(app, config),
+		deps.WithAdminApi(app, config),
 	)
 
 	if err != nil {

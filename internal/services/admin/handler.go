@@ -2,9 +2,14 @@ package admin
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"time"
+
 	"ride-hail/internal/auth"
+	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
 )
 
@@ -16,7 +21,7 @@ type handler struct {
 func newHandler(service AdminService, auth *auth.AuthService) *handler {
 	return &handler{
 		service: service,
-		auth:	auth,
+		auth:    auth,
 	}
 }
 
@@ -25,7 +30,61 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	w.WriteHeader(http.StatusNotImplemented)
+
+	ctx := r.Context()
+
+	// Extract and verify admin role
+	claims, ok := ctx.Value(middleware.UserContextKey).(auth.JWTClaims)
+	if !ok {
+		slog.Error("failed to extract claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	if claims.Role != core.UserRoleAdmin.String() {
+		slog.Warn("unauthorized admin access attempt",
+			slog.String("user_id", claims.UserID.String()),
+			slog.String("role", claims.Role))
+		http.Error(w, "Forbidden: Admin access required", http.StatusForbidden)
+		return
+	}
+
+	// Audit log: Admin accessed overview
+	slog.Info("admin accessed system overview",
+		slog.String("admin_id", claims.UserID.String()),
+		slog.String("action", "view_overview"))
+
+	// Get system metrics
+	metrics, err := h.service.GetSystemMetrics(ctx)
+	if err != nil {
+		slog.Error("Failed to get system metrics",
+			slog.String("admin_id", claims.UserID.String()),
+			slog.String("error", err.Error()))
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	// Get driver distribution
+	driverDist, err := h.service.GetDriverDistribution(ctx)
+	if err != nil {
+		slog.Error("Failed to get driver distribution",
+			slog.String("admin_id", claims.UserID.String()),
+			slog.String("error", err.Error()))
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	response := OverviewResponse{
+		Timestamp:          time.Now(),
+		Metrics:            metrics,
+		DriverDistribution: driverDist,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		slog.Error("Failed to encode response", slog.String("error", err.Error()))
+	}
 }
 
 func (h handler) active(w http.ResponseWriter, r *http.Request) {
@@ -33,7 +92,85 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	w.WriteHeader(http.StatusNotImplemented)
+
+	ctx := r.Context()
+
+	// Extract and verify admin role
+	claims, ok := ctx.Value(middleware.UserContextKey).(auth.JWTClaims)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	if claims.Role != core.UserRoleAdmin.String() {
+		slog.Warn("unauthorized admin access attempt to active rides",
+			slog.String("user_id", claims.UserID.String()),
+			slog.String("role", claims.Role))
+		http.Error(w, "Forbidden: Admin access required", http.StatusForbidden)
+		return
+	}
+
+	// Parse pagination parameters
+	pageStr := r.URL.Query().Get("page")
+	pageSizeStr := r.URL.Query().Get("page_size")
+
+	page := 1
+	pageSize := 20
+
+	if pageStr != "" {
+		if p, err := parsePositiveInt(pageStr); err == nil && p > 0 {
+			page = p
+		}
+	}
+
+	if pageSizeStr != "" {
+		if ps, err := parsePositiveInt(pageSizeStr); err == nil && ps > 0 && ps <= 100 {
+			pageSize = ps
+		}
+	}
+
+	// Audit log: Admin accessed active rides
+	slog.Info("admin accessed active rides list",
+		slog.String("admin_id", claims.UserID.String()),
+		slog.String("action", "view_active_rides"),
+		slog.Int("page", page),
+		slog.Int("page_size", pageSize))
+
+	// Get active rides
+	rides, totalCount, err := h.service.GetActiveRides(ctx, page, pageSize)
+	if err != nil {
+		slog.Error("Failed to get active rides",
+			slog.String("admin_id", claims.UserID.String()),
+			slog.Int("page", page),
+			slog.Int("page_size", pageSize),
+			slog.String("error", err.Error()))
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	response := ActiveRidesResponse{
+		Rides:      rides,
+		TotalCount: totalCount,
+		Page:       page,
+		PageSize:   pageSize,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		slog.Error("Failed to encode response", slog.String("error", err.Error()))
+	}
+}
+
+func parsePositiveInt(s string) (int, error) {
+	var n int
+	if _, err := fmt.Sscanf(s, "%d", &n); err != nil {
+		return 0, err
+	}
+	if n < 0 {
+		return 0, fmt.Errorf("negative number")
+	}
+	return n, nil
 }
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +197,6 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
-
 	var input auth.LoginInput
 
 	data, err := io.ReadAll(r.Body)

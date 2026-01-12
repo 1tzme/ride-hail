@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"ride-hail/internal/auth"
 	"strings"
@@ -43,7 +44,8 @@ func AuthMiddleware(authService auth.AuthService) Middleware {
 					http.Error(w, "Unauthorized", http.StatusUnauthorized)
 					return
 				}
-
+				
+				slog.Error("Auth middleware error parsing token", slog.String("error", err.Error()))
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}

@@ -15,6 +15,18 @@ type Querier interface {
 	CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
 	CreateRideEvent(ctx context.Context, arg CreateRideEventParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	// Admin Service Queries
+	GetActiveRidesCount(ctx context.Context) (int64, error)
+	GetActiveRidesPaginated(ctx context.Context, arg GetActiveRidesPaginatedParams) ([]GetActiveRidesPaginatedRow, error)
+	GetActiveRidesTotalCount(ctx context.Context) (int64, error)
+	GetAvailableDriversCount(ctx context.Context) (int64, error)
+	GetAverageRideDuration(ctx context.Context) (interface{}, error)
+	GetAverageWaitTime(ctx context.Context) (interface{}, error)
+	GetBusyDriversCount(ctx context.Context) (int64, error)
+	GetCancellationRate(ctx context.Context) (interface{}, error)
+	GetDriverDistributionByVehicleType(ctx context.Context) ([]GetDriverDistributionByVehicleTypeRow, error)
+	GetTodayRevenue(ctx context.Context) (interface{}, error)
+	GetTodayRidesCount(ctx context.Context) (int64, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	IncrementRideCounter(ctx context.Context, date time.Time) (RideCounter, error)
 }

@@ -25,7 +25,7 @@ func main() {
 		os.Exit(1)
 	}
 	slog.SetDefault(log)
-	err = runner.RideRun(ctx, *cfg)
+	err = runner.AdminRun(ctx, *cfg)
 
 	if err != nil {
 		slog.Error("Application error", slog.String("error", err.Error()))
