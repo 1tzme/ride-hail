@@ -36,6 +36,7 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 	// Extract and verify admin role
 	claims, ok := ctx.Value(middleware.UserContextKey).(auth.JWTClaims)
 	if !ok {
+		slog.Error("failed to extract claims from context")
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
