@@ -12,7 +12,7 @@ const (
 	passwordIterations = 1000
 )
 
-func hashPassword(password string) (salt string, hash string, err error) {
+func hashPassword(password string) (hash string, salt string, err error) {
 
 	saltBytes := make([]byte, passwordSaltSize)
 
@@ -45,6 +45,7 @@ func verifyPassword(password, salt, expectedHash string) bool {
 	}
 
 	hashBytes := sha256.Sum256(append(saltBytes, []byte(password)...))
+
 	for i := 1; i < passwordIterations; i++ {
 		hashBytes = sha256.Sum256(hashBytes[:])
 	}

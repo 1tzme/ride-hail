@@ -13,8 +13,8 @@ func InitLogger(level string, pretty bool) (*slog.Logger,error) {
 	switch level {
 	case "DEBUG":
 		logLevel = slog.LevelDebug
-		logLevel = slog.LevelInfo
 	case "INFO":
+		logLevel = slog.LevelInfo
 	case "WARN":
 		logLevel = slog.LevelWarn
 	case "ERROR":
