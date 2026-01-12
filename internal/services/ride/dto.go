@@ -10,14 +10,14 @@ import (
 
 // POST /rides
 type CreateRideRequest struct {
-	PassengerID   string  `json:"passenger_id"`
-	PickupLat     float64 `json:"pickup_latitude"`
-	PickupLng     float64 `json:"pickup_longitude"`
-	PickupAddress string  `json:"pickup_address"`
-	DestLat       float64 `json:"destination_latitude"`
-	DestLng       float64 `json:"destination_longitude"`
-	DestAddress   string  `json:"destination_address"`
-	VehicleType   string  `json:"ride_type"`
+	PassengerID   uuid.UUID `json:"passenger_id"`
+	PickupLat     float64   `json:"pickup_latitude"`
+	PickupLng     float64   `json:"pickup_longitude"`
+	PickupAddress string    `json:"pickup_address"`
+	DestLat       float64   `json:"destination_latitude"`
+	DestLng       float64   `json:"destination_longitude"`
+	DestAddress   string    `json:"destination_address"`
+	VehicleType   string    `json:"ride_type"`
 }
 
 func (r *CreateRideRequest) Validate() error {
@@ -86,7 +86,7 @@ type RideResponse struct {
 }
 
 type CancelRideResponse struct {
-	RideID      uuid.UUID    `json:"ride_id"`
+	RideID      uuid.UUID `json:"ride_id"`
 	Status      string    `json:"status"`
 	CancelledAt time.Time `json:"cancelled_at"`
 	Message     string    `json:"message"`
@@ -120,8 +120,8 @@ type CreateRideInput struct {
 }
 
 type CancelRideInput struct {
-	RideID      uuid.UUID
-	Reason      string
+	RideID uuid.UUID
+	Reason string
 }
 
 type RideOutput struct {

@@ -132,7 +132,7 @@ create table ride_events (
     id uuid primary key default gen_random_uuid (),
     created_at timestamptz not null default now(),
     ride_id uuid references rides (id) not null,
-    event_type text references "ride_event_type" (value),
+    event_type text references "ride_event_type" (value) not null,
     event_data jsonb not null
 );
 
@@ -146,5 +146,9 @@ Example event_data field:
 "estimated_arrival": "2024-12-16T10:35:00Z"
 }
 */
+CREATE TABLE IF NOT EXISTS ride_counters (
+    day date PRIMARY KEY,
+    counter INT NOT NULL
+);
 
 commit;

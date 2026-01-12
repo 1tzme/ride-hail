@@ -11,6 +11,25 @@ overrides:
         go_type:
           import: "ride-hail/pkg/uuid"
           type: "UUID"
+      # float64
+
+      - db_type: "decimal(10,2)"
+        go_type:
+          type: "float64"
+
+      - db_type: "decimal(10,2)"
+        nullable: true
+        go_type:
+          type: "float64"
+          pointer: true
+      - db_type: "integer"
+        go_type:
+          type: "int"
+      - db_type: "integer"
+        nullable: true
+        go_type:
+          type: "int"
+
 
       # time.Time
       - db_type: "timestamptz"
@@ -24,6 +43,26 @@ overrides:
           import: "time"
           type: "Time"
           pointer: true
+      - db_type: "timestamp"
+        go_type:
+          import: "time"
+          type: "Time"
+
+      - db_type: "timestamp"
+        nullable: true
+        go_type:
+          import: "time"
+
+      - db_type: "date"
+        nullable: true
+        go_type:
+          import: "time"
+          type: "Time"
+
+      - db_type: "date"
+        go_type:
+          import: "time"
+          type: "Time"
 
       # bool
       - db_type: "boolean"
@@ -46,20 +85,6 @@ overrides:
         go_type:
           type: "string"
           pointer: true
-
-      # string
-      - db_type: "integer"
-        nullable: true
-        go_type:
-          type: "int64"
-          pointer: true
-
-      - db_type: "real"
-        nullable: true
-        go_type:
-          type: "float64"
-          pointer: true
-
       # any
       - db_type: "jsonb"
         nullable: true

@@ -15,7 +15,7 @@ type AdminApi struct {
 
 func NewAdminApi(authService *auth.AuthService, adminService *AdminService, port string) *AdminApi {
 	authMiddleware := middleware.AuthMiddleware(*authService)
-	handler := newHandler(*adminService)
+	handler := newHandler(*adminService, authService)
 
 	api := &AdminApi{
 		authMiddleware: authMiddleware,
@@ -30,6 +30,9 @@ func NewAdminApi(authService *auth.AuthService, adminService *AdminService, port
 func (a *AdminApi) Start() error {
 	mux := http.NewServeMux()
 	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, a.authMiddleware)
+
+	mux.Handle("POST /sign_up", middleware.LoggingMiddleware(a.handler.signUp))
+	mux.Handle("POST /login", middleware.LoggingMiddleware(a.handler.login))
 
 	mux.Handle("GET /admin/overview", chain(a.handler.overview))
 	mux.Handle("GET /admin/rides/active", chain(a.handler.active))

@@ -6,11 +6,17 @@ package sqlc
 
 import (
 	"context"
+	"time"
 )
 
 type Querier interface {
+	CancelRide(ctx context.Context, arg CancelRideParams) (Ride, error)
+	CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error)
+	CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
+	CreateRideEvent(ctx context.Context, arg CreateRideEventParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	IncrementRideCounter(ctx context.Context, date time.Time) (RideCounter, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -12,7 +12,7 @@ const (
 	RideStatusCancelled
 )
 
-func (rs RideStatus) String() string{
+func (rs RideStatus) String() string {
 	return []string{
 		"REQUESTED",
 		"MATCHED",
@@ -37,7 +37,8 @@ const (
 	RideEventLocationUpdated
 	RideEventFareAdjusted
 )
-func (ret RideEventType) String() string{
+
+func (ret RideEventType) String() string {
 	return []string{
 		"RIDE_REQUESTED",
 		"RIDE_MATCHED",
@@ -59,7 +60,8 @@ const (
 	DriverStatusBusy
 	DriverStatusEnRoute
 )
-func (ds DriverStatus) String() string{
+
+func (ds DriverStatus) String() string {
 	return []string{
 		"OFFLINE",
 		"AVAILABLE",
@@ -75,13 +77,15 @@ const (
 	UserStatusActive
 	UserStatusBanned
 )
-func (us UserStatus) String() string{
+
+func (us UserStatus) String() string {
 	return []string{
 		"INACTIVE",
 		"ACTIVE",
 		"BANNED",
 	}[us]
 }
+
 type UserRole int8
 
 const (
@@ -89,7 +93,8 @@ const (
 	UserRoleDriver
 	UserRoleAdmin
 )
-func (ur UserRole) String() string{
+
+func (ur UserRole) String() string {
 	return []string{
 		"PASSENGER",
 		"DRIVER",
