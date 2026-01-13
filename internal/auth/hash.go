@@ -12,8 +12,7 @@ const (
 	passwordIterations = 1000
 )
 
-func hashPassword(password string) (hash string, salt string, err error) {
-
+func hashPassword(password string) (salt string, hash string, err error) {
 	saltBytes := make([]byte, passwordSaltSize)
 
 	if _, err = rand.Read(saltBytes); err != nil {
@@ -32,14 +31,12 @@ func hashPassword(password string) (hash string, salt string, err error) {
 }
 
 func verifyPassword(password, salt, expectedHash string) bool {
-
 	saltBytes, err := base64.RawStdEncoding.DecodeString(salt)
 	if err != nil {
 		return false
 	}
 
 	expectedBytes, err := base64.RawStdEncoding.DecodeString(expectedHash)
-
 	if err != nil {
 		return false
 	}

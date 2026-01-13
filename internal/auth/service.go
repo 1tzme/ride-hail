@@ -36,7 +36,7 @@ func NewAuthService(queries sqlc.Queries) *AuthService {
 }
 
 func (s *AuthService) SignUp(ctx context.Context, input RegisterInput, role core.UserRole) (string, error) {
-	hashedPassword, salt, err := hashPassword(input.Password)
+	salt, hashedPassword, err := hashPassword(input.Password)
 	if err != nil {
 		return "", err
 	}
