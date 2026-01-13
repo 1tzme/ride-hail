@@ -6,32 +6,19 @@ import (
 	"ride-hail/pkg/geo"
 )
 
-type DriverIsAvailableSpec struct {
-	CompositeSpecification[Driver]
-}
-
-func NewDriverIsAvailableSpec() *DriverIsAvailableSpec {
-	return &DriverIsAvailableSpec{}
-}
+type DriverIsAvailableSpec struct{}
 
 func (s *DriverIsAvailableSpec) IsSatisfiedBy(driver Driver) bool {
 	return driver.Status == "AVAILABLE"
 }
 
-type DriverIsVerifiedSpec struct {
-	CompositeSpecification[Driver]
-}
-
-func NewDriverIsVerifiedSpec() *DriverIsVerifiedSpec {
-	return &DriverIsVerifiedSpec{}
-}
+type DriverIsVerifiedSpec struct{}
 
 func (s *DriverIsVerifiedSpec) IsSatisfiedBy(driver Driver) bool {
 	return driver.IsVerified
 }
 
 type DriverHasMinimumRatingSpec struct {
-	CompositeSpecification[Driver]
 	MinRating float64
 }
 
@@ -46,7 +33,6 @@ func (s *DriverHasMinimumRatingSpec) IsSatisfiedBy(driver Driver) bool {
 }
 
 type DriverHasVehicleTypeSpec struct {
-	CompositeSpecification[Driver]
 	VehicleType string
 }
 
@@ -60,32 +46,19 @@ func (s *DriverHasVehicleTypeSpec) IsSatisfiedBy(driver Driver) bool {
 	return driver.VehicleType == s.VehicleType
 }
 
-type DriverHasNoActiveRideSpec struct {
-	CompositeSpecification[Driver]
-}
-
-func NewDriverHasNoActiveRideSpec() *DriverHasNoActiveRideSpec {
-	return &DriverHasNoActiveRideSpec{}
-}
+type DriverHasNoActiveRideSpec struct{}
 
 func (s *DriverHasNoActiveRideSpec) IsSatisfiedBy(driver Driver) bool {
 	return driver.CurrentRideID == nil
 }
 
-type DriverHasLocationSpec struct {
-	CompositeSpecification[Driver]
-}
-
-func NewDriverHasLocationSpec() *DriverHasLocationSpec {
-	return &DriverHasLocationSpec{}
-}
+type DriverHasLocationSpec struct{}
 
 func (s *DriverHasLocationSpec) IsSatisfiedBy(driver Driver) bool {
 	return driver.Location != nil
 }
 
 type DriverIsNearbySpec struct {
-	CompositeSpecification[Driver]
 	PickupLat     float64
 	PickupLng     float64
 	MaxDistanceKm float64
@@ -113,7 +86,6 @@ func (s *DriverIsNearbySpec) IsSatisfiedBy(driver Driver) bool {
 }
 
 type DriverLocationIsRecentSpec struct {
-	CompositeSpecification[Driver]
 	MaxAgeSeconds int64
 }
 
@@ -135,7 +107,6 @@ func (s *DriverLocationIsRecentSpec) IsSatisfiedBy(driver Driver) bool {
 }
 
 type DriverCanAcceptRideSpec struct {
-	CompositeSpecification[Driver]
 	RideRequest RideRequest
 }
 
@@ -146,56 +117,39 @@ func NewDriverCanAcceptRideSpec(request RideRequest) *DriverCanAcceptRideSpec {
 }
 
 func (s *DriverCanAcceptRideSpec) IsSatisfiedBy(driver Driver) bool {
-	isAvailable := NewDriverIsAvailableSpec().IsSatisfiedBy(driver)
-	isVerified := NewDriverIsVerifiedSpec().IsSatisfiedBy(driver)
-	hasNoActiveRide := NewDriverHasNoActiveRideSpec().IsSatisfiedBy(driver)
-	hasCorrectVehicleType := NewDriverHasVehicleTypeSpec(s.RideRequest.VehicleType).IsSatisfiedBy(driver)
-	hasLocation := NewDriverHasLocationSpec().IsSatisfiedBy(driver)
-
-	if !isAvailable || !isVerified || !hasNoActiveRide || !hasCorrectVehicleType || !hasLocation {
+	if !(&DriverIsAvailableSpec{}).IsSatisfiedBy(driver) {
 		return false
 	}
 
-	isNearby := NewDriverIsNearbySpec(
+	if !(&DriverIsVerifiedSpec{}).IsSatisfiedBy(driver) {
+		return false
+	}
+
+	if !(&DriverHasNoActiveRideSpec{}).IsSatisfiedBy(driver) {
+		return false
+	}
+
+	if !NewDriverHasVehicleTypeSpec(s.RideRequest.VehicleType).IsSatisfiedBy(driver) {
+		return false
+	}
+
+	if !(&DriverHasLocationSpec{}).IsSatisfiedBy(driver) {
+		return false
+	}
+
+	if !NewDriverIsNearbySpec(
 		s.RideRequest.PickupLatitude,
 		s.RideRequest.PickupLongitude,
 		s.RideRequest.MaxDistanceKm,
-	).IsSatisfiedBy(driver)
-
-	if !isNearby {
+	).IsSatisfiedBy(driver) {
 		return false
 	}
 
 	if s.RideRequest.RequiredRating > 0 {
-		hasMinRating := NewDriverHasMinimumRatingSpec(s.RideRequest.RequiredRating).IsSatisfiedBy(driver)
-		if !hasMinRating {
+		if !NewDriverHasMinimumRatingSpec(s.RideRequest.RequiredRating).IsSatisfiedBy(driver) {
 			return false
 		}
 	}
 
-	locationIsRecent := NewDriverLocationIsRecentSpec(300).IsSatisfiedBy(driver)
-
-	return locationIsRecent
-}
-
-// водитель подходит для matching алгоритма (используется при поиске водителей для конкретной поездки)
-type DriverIsEligibleForMatchingSpec struct {
-	CompositeSpecification[Driver]
-	VehicleType string
-}
-
-func NewDriverIsEligibleForMatchingSpec(vehicleType string) *DriverIsEligibleForMatchingSpec {
-	return &DriverIsEligibleForMatchingSpec{
-		VehicleType: vehicleType,
-	}
-}
-
-func (s *DriverIsEligibleForMatchingSpec) IsSatisfiedBy(driver Driver) bool {
-	isAvailable := NewDriverIsAvailableSpec().IsSatisfiedBy(driver)
-	isVerified := NewDriverIsVerifiedSpec().IsSatisfiedBy(driver)
-	hasNoActiveRide := NewDriverHasNoActiveRideSpec().IsSatisfiedBy(driver)
-	hasCorrectVehicleType := NewDriverHasVehicleTypeSpec(s.VehicleType).IsSatisfiedBy(driver)
-	hasLocation := NewDriverHasLocationSpec().IsSatisfiedBy(driver)
-
-	return isAvailable && isVerified && hasNoActiveRide && hasCorrectVehicleType && hasLocation
+	return NewDriverLocationIsRecentSpec(300).IsSatisfiedBy(driver)
 }
