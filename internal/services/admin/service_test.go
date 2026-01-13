@@ -31,11 +31,11 @@ type mockActiveRideRow struct {
 
 func TestSystemMetrics_AllZeros(t *testing.T) {
 	service := &AdminService{queries: nil}
-	
+
 	// This test verifies the structure exists
 	// In real implementation, we'd use a mock
-	if service == nil {
-		t.Error("AdminService should not be nil")
+	if service.queries != nil {
+		t.Error("queries should be nil in this test")
 	}
 }
 
