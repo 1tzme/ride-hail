@@ -25,6 +25,7 @@ type RideStatusMessage struct {
 	DriverID    string                 `json:"driver_id,omitempty"`
 	OldStatus   string                 `json:"old_status"`
 	NewStatus   string                 `json:"new_status"`
+	CorrelationID string                 `json:"correlation_id,omitempty"`
 }
 
 type DriverResponseMessage struct {
