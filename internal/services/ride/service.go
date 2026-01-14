@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
+
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/geo"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -95,7 +96,6 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		DurationMinutes: sqlc.Int4FromInt32(int32(durationMin)),
 		FareAmount:      sqlc.NumericFromFloat(fare),
 	})
-
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
@@ -107,7 +107,6 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		Latitude:   sqlc.NumericFromFloat(req.DestLat),
 		Longitude:  sqlc.NumericFromFloat(req.DestLng),
 	})
-
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
@@ -129,13 +128,11 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		EventType: core.RideEventRequested.String(),
 		EventData: json.RawMessage(`{"status":"REQUESTED"}`),
 	})
-
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
 
 	err = tx.Commit(ctx)
-
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
@@ -176,4 +173,98 @@ func (s *RideService) generateRideNumber(date time.Time, counter int) string {
 	datePart := date.Format("20060102")
 	seq := fmt.Sprintf("%03d", counter)
 	return fmt.Sprintf("RIDE_%s_%s", datePart, seq)
+}
+
+func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passengerID uuid.UUID, reason string) (CancelRideResponse, error) {
+	// First, validate that the ride exists and belongs to the passenger
+	ride, err := s.queries.GetRideByID(ctx, rideID)
+	if err != nil {
+		return CancelRideResponse{}, fmt.Errorf("ride not found: %w", err)
+	}
+
+	// Check if the ride belongs to the passenger
+	if ride.PassengerID != passengerID {
+		return CancelRideResponse{}, fmt.Errorf("unauthorized: ride does not belong to passenger")
+	}
+
+	// Check if ride is already cancelled or completed
+	if ride.Status != nil {
+		if *ride.Status == "CANCELLED" {
+			return CancelRideResponse{}, fmt.Errorf("ride is already cancelled")
+		}
+		if *ride.Status == "COMPLETED" {
+			return CancelRideResponse{}, fmt.Errorf("cannot cancel completed ride")
+		}
+	}
+
+	// Begin transaction
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return CancelRideResponse{}, err
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback(ctx)
+		} else {
+			tx.Commit(ctx)
+		}
+	}()
+
+	qTx := s.queries.WithTx(tx)
+
+	// Update ride status to CANCELLED
+	cancelledRide, err := qTx.CancelRide(ctx, sqlc.CancelRideParams{
+		ID:                 rideID,
+		CancellationReason: &reason,
+	})
+	if err != nil {
+		return CancelRideResponse{}, fmt.Errorf("failed to cancel ride: %w", err)
+	}
+
+	// Record cancellation event
+	err = qTx.CreateRideEvent(ctx, sqlc.CreateRideEventParams{
+		RideID:    rideID,
+		EventType: core.RideEventCancelled.String(),
+		EventData: json.RawMessage(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason)),
+	})
+	if err != nil {
+		return CancelRideResponse{}, fmt.Errorf("failed to create ride event: %w", err)
+	}
+
+	// Commit transaction
+	err = tx.Commit(ctx)
+	if err != nil {
+		return CancelRideResponse{}, err
+	}
+
+	// Publish ride cancelled event to RabbitMQ
+	if s.publisher != nil {
+		cancelledMsg := map[string]interface{}{
+			"ride_id":         rideID.String(),
+			"ride_number":     cancelledRide.RideNumber,
+			"passenger_id":    passengerID.String(),
+			"status":          "CANCELLED",
+			"reason":          reason,
+			"cancelled_at":    time.Now().UTC(),
+			"previous_status": *ride.Status,
+		}
+		if pubErr := s.publisher.PublishRideStatus(ctx, "CANCELLED", cancelledMsg); pubErr != nil {
+			// Log error but don't fail the request - ride is already cancelled
+			fmt.Printf("Warning: failed to publish ride cancelled event: %v\n", pubErr)
+		}
+	}
+
+	var cancelledAt time.Time
+	if cancelledRide.CancelledAt != nil {
+		cancelledAt = *cancelledRide.CancelledAt
+	} else {
+		cancelledAt = time.Now().UTC()
+	}
+
+	return CancelRideResponse{
+		RideID:      rideID,
+		Status:      "CANCELLED",
+		CancelledAt: cancelledAt,
+		Message:     "Ride cancelled successfully",
+	}, nil
 }

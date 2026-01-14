@@ -44,6 +44,11 @@ insert into ride_events (
     $1, $2, $3
 );
 
+-- name: GetRideByID :one
+select * from rides
+where id = $1
+limit 1;
+
 -- name: CancelRide :one
 update rides
 set
@@ -52,7 +57,8 @@ set
     cancelled_at = now(),
     updated_at = now()
 where id = $1
-  and status = 'REQUESTED'
+  and status != 'COMPLETED'
+  and status != 'CANCELLED'
 returning *;
 
 -- name: IncrementRideCounter :one

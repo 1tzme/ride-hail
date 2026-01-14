@@ -21,7 +21,8 @@ set
     cancelled_at = now(),
     updated_at = now()
 where id = $1
-  and status = 'REQUESTED'
+  and status != 'COMPLETED'
+  and status != 'CANCELLED'
 returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
 `
 
@@ -199,6 +200,40 @@ type CreateRideEventParams struct {
 func (q *Queries) CreateRideEvent(ctx context.Context, arg CreateRideEventParams) error {
 	_, err := q.db.Exec(ctx, createRideEvent, arg.RideID, arg.EventType, arg.EventData)
 	return err
+}
+
+const getRideByID = `-- name: GetRideByID :one
+select id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id from rides
+where id = $1
+limit 1
+`
+
+func (q *Queries) GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error) {
+	row := q.db.QueryRow(ctx, getRideByID, id)
+	var i Ride
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RideNumber,
+		&i.PassengerID,
+		&i.DriverID,
+		&i.VehicleType,
+		&i.Status,
+		&i.Priority,
+		&i.RequestedAt,
+		&i.MatchedAt,
+		&i.ArrivedAt,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.CancelledAt,
+		&i.CancellationReason,
+		&i.EstimatedFare,
+		&i.FinalFare,
+		&i.PickupCoordinateID,
+		&i.DestinationCoordinateID,
+	)
+	return i, err
 }
 
 const incrementRideCounter = `-- name: IncrementRideCounter :one

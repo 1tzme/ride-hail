@@ -7,6 +7,8 @@ package sqlc
 import (
 	"context"
 	"time"
+
+	"ride-hail/pkg/uuid"
 )
 
 type Querier interface {
@@ -25,6 +27,7 @@ type Querier interface {
 	GetBusyDriversCount(ctx context.Context) (int64, error)
 	GetCancellationRate(ctx context.Context) (interface{}, error)
 	GetDriverDistributionByVehicleType(ctx context.Context) ([]GetDriverDistributionByVehicleTypeRow, error)
+	GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error)
 	GetTodayRevenue(ctx context.Context) (interface{}, error)
 	GetTodayRidesCount(ctx context.Context) (int64, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
