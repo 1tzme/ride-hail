@@ -160,15 +160,24 @@ func (c *MessageConsumer) processMessage(ctx context.Context, workerID int, deli
 		slog.Error("Message processing failed", append(logAttrs, "error", err)...)
 
 		if retryCount < c.maxRetries {
-			// retry by nacking with requeue
-			if nackErr := c.client.Nack(delivery.DeliveryTag, false, true); nackErr != nil {
-				slog.Error("Failed to nack message", "error", nackErr)
+			// retry by republishing with incremented retry count
+			if republishErr := c.republishWithRetry(ctx, delivery, retryCount+1); republishErr != nil {
+				slog.Error("Failed to republish message for retry", "error", republishErr)
+				// fallback: nack without requeue
+				if nackErr := c.client.Nack(delivery.DeliveryTag, false, false); nackErr != nil {
+					slog.Error("Failed to nack message", "error", nackErr)
+				}
 			} else {
-				slog.Info("Message requeued for retry",
-					"correlation_id", message.CorrelationID,
-					"retry_count", retryCount+1,
-					"max_retries", c.maxRetries,
-				)
+				// ack the original message
+				if ackErr := c.client.Ack(delivery.DeliveryTag, false); ackErr != nil {
+					slog.Error("Failed to ack message after republish", "error", ackErr)
+				} else {
+					slog.Info("Message republished for retry",
+						"correlation_id", message.CorrelationID,
+						"retry_count", retryCount+1,
+						"max_retries", c.maxRetries,
+					)
+				}
 			}
 		} else {
 			// max retries exceeded, send to dead letter queue
@@ -188,6 +197,39 @@ func (c *MessageConsumer) processMessage(ctx context.Context, workerID int, deli
 			slog.Error("Failed to ack message", "error", ackErr)
 		}
 	}
+}
+
+// republishWithRetry republishes a failed message with an incremented retry count
+func (c *MessageConsumer) republishWithRetry(ctx context.Context, delivery amqp.Delivery, newRetryCount int) error {
+	headers := amqp.Table{}
+	if delivery.Headers != nil {
+		for k, v := range delivery.Headers {
+			headers[k] = v
+		}
+	}
+
+	headers["x-retry-count"] = int32(newRetryCount)
+
+	// add delay before retry
+	delayMs := int32(100 * (1 << uint(newRetryCount-1)))
+	if delayMs > 5000 {
+		delayMs = 5000
+	}
+
+	publishing := amqp.Publishing{
+		Headers:       headers,
+		ContentType:   delivery.ContentType,
+		CorrelationId: delivery.CorrelationId,
+		MessageId:     delivery.MessageId,
+		Timestamp:     delivery.Timestamp,
+		DeliveryMode:  delivery.DeliveryMode,
+		Body:          delivery.Body,
+	}
+
+	time.Sleep(time.Duration(delayMs) * time.Millisecond)
+
+	// republish to the same queue via default exchange
+	return c.client.Send(ctx, "", c.queue, publishing)
 }
 
 func (c *MessageConsumer) Stop(ctx context.Context) error {
