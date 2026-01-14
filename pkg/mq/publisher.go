@@ -97,6 +97,29 @@ func (p *RideEventPublisher) PublishRideStatusWithCorrelation(ctx context.Contex
 	return p.publisher.PublishWithCorrelationID(ctx, p.exchange, routingKey, correlationID, message)
 }
 
+// PublishRideStatusUpdate publishes a ride status update with ride and driver information
+func (p *RideEventPublisher) PublishRideStatusUpdate(ctx context.Context, rideID, status, driverID string) error {
+	message := RideStatusMessage{
+		UpdatedAt: time.Now(),
+		RideID:    rideID,
+		NewStatus: status,
+		DriverID:  driverID,
+	}
+	return p.PublishRideStatus(ctx, status, message)
+}
+
+// PublishRideStatusUpdateWithCorrelation publishes a ride status update with correlation ID
+func (p *RideEventPublisher) PublishRideStatusUpdateWithCorrelation(ctx context.Context, rideID, status, driverID, correlationID string) error {
+	message := RideStatusMessage{
+		UpdatedAt:     time.Now(),
+		RideID:        rideID,
+		NewStatus:     status,
+		DriverID:      driverID,
+		CorrelationID: correlationID,
+	}
+	return p.PublishRideStatusWithCorrelation(ctx, status, correlationID, message)
+}
+
 // publishes driver-related events
 type DriverEventPublisher struct {
 	publisher *MessagePublisher
