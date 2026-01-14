@@ -8,12 +8,11 @@ type RideRequestMessage struct {
 	RideNumber           string    `json:"ride_number"`
 	PassengerID          string    `json:"passenger_id"`
 	VehicleType          string    `json:"vehicle_type"`
-	PickupAddress        string    `json:"pickup_address"`
-	DestinationAddress   string    `json:"destination_address"`
-	PickupLatitude       float64   `json:"pickup_latitude"`
-	PickupLongitude      float64   `json:"pickup_longitude"`
-	DestinationLatitude  float64   `json:"destination_latitude"`
-	DestinationLongitude float64   `json:"destination_longitude"`
+	PickupLocation       LocationCoordinates `json:"pickup_location"`
+	DestinationLocation  LocationCoordinates `json:"destination_location"`
+	MaxDistanceKm        float64   			 `json:"max_distance_km"`
+	TimeoutSeconds       int   				 `json:"timeout_seconds"`
+	CorrelationID        string              `json:"correlation_id"`
 	EstimatedFare        float64   `json:"estimated_fare"`
 }
 
@@ -33,9 +32,31 @@ type DriverResponseMessage struct {
 	RideID      string    `json:"ride_id"`
 	DriverID    string    `json:"driver_id"`
 	Reason      string    `json:"reason,omitempty"`
-	DriverName  string    `json:"driver_name,omitempty"`
-	VehicleInfo string    `json:"vehicle_info,omitempty"`
+	EstimatedArrivalMinutes int          		 `json:"estimated_arrival_minutes,omitempty"`
+	EstimatedArrival        time.Time    		 `json:"estimated_arrival,omitempty"`
+	DriverLocation          *LocationCoordinates `json:"driver_location,omitempty"`
+	DriverInfo              *DriverInfo          `json:"driver_info,omitempty"`
+	CorrelationID           string               `json:"correlation_id,omitempty"`
 	Accepted    bool      `json:"accepted"`
+}
+
+type LocationCoordinates struct {
+	Latitude  float64 `json:"lat"`
+	Longitude float64 `json:"lng"`
+	Address   string  `json:"address,omitempty"`
+}
+
+type DriverInfo struct {
+	Name    string       `json:"name"`
+	Rating  float64      `json:"rating"`
+	Vehicle *VehicleInfo `json:"vehicle"`
+}
+
+type VehicleInfo struct {
+	Make  string `json:"make"`
+	Model string `json:"model"`
+	Color string `json:"color"`
+	Plate string `json:"plate"`
 }
 
 type DriverStatusMessage struct {
@@ -51,8 +72,7 @@ type LocationUpdateMessage struct {
 	EntityID   string    `json:"entity_id"`
 	EntityType string    `json:"entity_type"` // "driver" or "passenger"
 	RideID     string    `json:"ride_id,omitempty"`
-	Latitude   float64   `json:"latitude"`
-	Longitude  float64   `json:"longitude"`
+	Location   *LocationCoordinates `json:"location"`
 	Accuracy   float64   `json:"accuracy_meters,omitempty"`
 	Speed      float64   `json:"speed_kmh,omitempty"`
 	Heading    float64   `json:"heading_degrees,omitempty"`
@@ -72,8 +92,8 @@ type RideMatchedMessage struct {
 	VehicleColor     string    `json:"vehicle_color"`
 	VehiclePlate     string    `json:"vehicle_plate"`
 	DriverRating     float64   `json:"driver_rating"`
-	DriverLatitude   float64   `json:"driver_latitude"`
-	DriverLongitude  float64   `json:"driver_longitude"`
+	DriverLocation   *LocationCoordinates `json:"driver_location,omitempty"`
+	CorrelationID    string    `json:"correlation_id,omitempty"`
 }
 
 type RideCompletedMessage struct {
