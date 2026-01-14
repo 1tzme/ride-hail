@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/internal/shared/core"
 )
 
 type AdminApi struct {
@@ -14,7 +15,7 @@ type AdminApi struct {
 }
 
 func NewAdminApi(authService *auth.AuthService, adminService *AdminService, port string) *AdminApi {
-	authMiddleware := middleware.AuthMiddleware(*authService)
+	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRoleAdmin)
 	handler := newHandler(*adminService, authService)
 
 	api := &AdminApi{

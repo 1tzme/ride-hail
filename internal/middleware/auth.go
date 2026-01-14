@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"ride-hail/internal/auth"
+	"ride-hail/internal/shared/core"
 	"strings"
 )
 
@@ -14,7 +15,7 @@ const (
 	UserContextKey contextKey = "claims"
 )
 
-func AuthMiddleware(authService auth.AuthService) Middleware {
+func AuthMiddleware(authService auth.AuthService, role core.UserRole) Middleware {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
@@ -44,9 +45,14 @@ func AuthMiddleware(authService auth.AuthService) Middleware {
 					http.Error(w, "Unauthorized", http.StatusUnauthorized)
 					return
 				}
-				
+
 				slog.Error("Auth middleware error parsing token", slog.String("error", err.Error()))
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+
+			if session.Role != role.String() {
+				http.Error(w, "user "+session.Role+" is not authorized", http.StatusForbidden)
 				return
 			}
 

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/server"
 )
 
@@ -18,8 +19,8 @@ type DriverApi struct {
 func NewDriverApi(authService *auth.AuthService, driverService *DriverService, port string) *DriverApi {
 
 	wsManager := server.NewManager()
-	authMiddleware := middleware.AuthMiddleware(*authService)
-	handler := newHandler(*driverService)
+	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRoleDriver)
+	handler := newHandler(driverService, authService, wsManager)
 
 	api := &DriverApi{
 		websocketManager: wsManager,
@@ -37,6 +38,9 @@ func (d *DriverApi) Start() error {
 
 	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, d.authMiddleware)
 
+	mux.Handle("POST /sign_up", middleware.LoggingMiddleware(d.handler.signUp))
+	mux.Handle("POST /login", middleware.LoggingMiddleware(d.handler.login))
+
 	mux.Handle("POST /drivers/{driver_id}/online", chain(d.handler.online))
 	mux.Handle("POST /drivers/{driver_id}/offline", chain(d.handler.offline))
 	mux.Handle("POST /drivers/{driver_id}/location", chain(d.handler.location))
@@ -51,6 +55,7 @@ func (d *DriverApi) Start() error {
 func (d *DriverApi) StopServer(ctx context.Context) error {
 	return d.server.Shutdown(ctx)
 }
+
 func (d *DriverApi) GetWebsocketManager() *server.Manager {
 	return d.websocketManager
 }

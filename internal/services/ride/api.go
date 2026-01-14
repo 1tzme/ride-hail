@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/server"
 )
 
@@ -19,7 +20,7 @@ func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *
 
 	wsManager := server.NewManager()
 
-	authMiddleware := middleware.AuthMiddleware(*authService)
+	authMiddleware := middleware.AuthMiddleware(*authService,core.UserRolePassenger)
 	handler := newHandler(ride, wsManager, authService)
 
 	api := &RideApi{
