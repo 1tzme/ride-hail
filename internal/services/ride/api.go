@@ -3,6 +3,7 @@ package ride
 import (
 	"context"
 	"net/http"
+
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
@@ -17,7 +18,6 @@ type RideApi struct {
 }
 
 func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
-
 	wsManager := server.NewManager()
 
 	authMiddleware := middleware.AuthMiddleware(*authService,core.UserRolePassenger)
@@ -32,7 +32,6 @@ func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *
 		},
 	}
 	return api
-
 }
 
 func (r *RideApi) Start() error {
