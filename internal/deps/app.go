@@ -6,6 +6,7 @@ import (
 	"ride-hail/internal/services/admin"
 	"ride-hail/internal/services/driver"
 	"ride-hail/internal/services/ride"
+	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 )
 
@@ -42,18 +43,20 @@ func WithAuthService(infra *InfraDeps) appOption {
 
 func WithRideService(infra *InfraDeps) appOption {
 	return func(deps *AppDeps) error {
-		if infra.Pool == nil || infra.Rabbit == nil || deps.AuthService == nil {
+		if infra.Pool == nil || infra.RabbitMQ == nil {
 			return fmt.Errorf("missing dependencies for RideService")
 		}
 
-		deps.RideService = ride.NewRideService()
+		queries := sqlc.New(infra.Pool)
+		publisher := mq.NewRideEventPublisher(infra.RabbitMQ)
+		deps.RideService = ride.NewRideService(infra.Pool, queries, publisher)
 		return nil
 	}
 }
 
 func WithDriverService(infra *InfraDeps) appOption {
 	return func(deps *AppDeps) error {
-		if infra.Pool == nil || infra.Rabbit == nil || deps.AuthService == nil {
+		if infra.Pool == nil || infra.RabbitMQ == nil || deps.AuthService == nil {
 			return fmt.Errorf("missing dependencies for DriverService")
 		}
 		deps.DriverService = driver.NewDriverService()

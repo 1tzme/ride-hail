@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/geo"
+	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
 	"time"
@@ -13,13 +14,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+type RideEventPublisher = mq.RideEventPublisher
+
 type RideService struct {
-	queries sqlc.Queries
-	db      *pgxpool.Pool
+	queries   *sqlc.Queries
+	db        *pgxpool.Pool
+	publisher *RideEventPublisher
 }
 
-func NewRideService() *RideService {
-	return &RideService{}
+func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *RideEventPublisher) *RideService {
+	return &RideService{
+		db:        db,
+		queries:   queries,
+		publisher: publisher,
+	}
 }
 
 type RideRate struct {
@@ -70,8 +78,8 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 
 	qTx := s.queries.WithTx(tx)
 
-	counter, err := qTx.IncrementRideCounter(ctx,time.Now().UTC())
-	ride_number:= s.generateRideNumber(time.Now().UTC(), int(counter.Counter))
+	counter, err := qTx.IncrementRideCounter(ctx, time.Now().UTC())
+	ride_number := s.generateRideNumber(time.Now().UTC(), int(counter.Counter))
 
 	if err != nil {
 		return CreateRideResponse{}, fmt.Errorf("failed to increment counter: %w", err)
@@ -130,6 +138,28 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 
 	if err != nil {
 		return CreateRideResponse{}, err
+	}
+
+	// Publish ride request event to RabbitMQ for driver matching
+	if s.publisher != nil {
+		rideRequestMsg := map[string]interface{}{
+			"ride_id":        ride.ID.String(),
+			"ride_number":    ride.RideNumber,
+			"passenger_id":   req.PassengerID.String(),
+			"vehicle_type":   req.VehicleType,
+			"pickup_lat":     req.PickupLat,
+			"pickup_lng":     req.PickupLng,
+			"pickup_addr":    req.PickupAddress,
+			"dest_lat":       req.DestLat,
+			"dest_lng":       req.DestLng,
+			"dest_addr":      req.DestAddress,
+			"estimated_fare": fare,
+			"requested_at":   time.Now().UTC(),
+		}
+		if pubErr := s.publisher.PublishRideRequest(ctx, req.VehicleType, rideRequestMsg); pubErr != nil {
+			// Log error but don't fail the request - ride is already created
+			fmt.Printf("Warning: failed to publish ride request event: %v\n", pubErr)
+		}
 	}
 
 	return CreateRideResponse{

@@ -13,6 +13,7 @@ import (
 	"time"
 )
 
+// RideRun initializes and runs the Ride service.
 func RideRun(ctx context.Context, config config.Config) error {
 
 	infra, err := deps.NewInfraDeps(

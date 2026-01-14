@@ -10,7 +10,7 @@ import (
 
 // POST /rides
 type CreateRideRequest struct {
-	PassengerID   uuid.UUID `json:"passenger_id"`
+	PassengerID   uuid.UUID `json:"passenger_id,omitempty"` // Set from JWT context, not request body
 	PickupLat     float64   `json:"pickup_latitude"`
 	PickupLng     float64   `json:"pickup_longitude"`
 	PickupAddress string    `json:"pickup_address"`
