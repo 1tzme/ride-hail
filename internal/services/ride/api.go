@@ -11,9 +11,9 @@ import (
 
 type RideApi struct {
 	websocketManager *server.Manager
-	authMiddleware  middleware.Middleware
-	handler         *handler
-	server          *http.Server
+	authMiddleware   middleware.Middleware
+	handler          *handler
+	server           *http.Server
 }
 
 func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
@@ -25,8 +25,8 @@ func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *
 
 	api := &RideApi{
 		websocketManager: wsManager,
-		authMiddleware:  authMiddleware,
-		handler:         handler,
+		authMiddleware:   authMiddleware,
+		handler:          handler,
 		server: &http.Server{
 			Addr: ":" + port,
 		},
@@ -51,7 +51,6 @@ func (r *RideApi) Start() error {
 	r.server.Handler = mux
 	return r.server.ListenAndServe()
 }
-
 
 func (r *RideApi) StopServer(ctx context.Context) error {
 	return r.server.Shutdown(ctx)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"ride-hail/internal/shared/config"
+	"ride-hail/pkg/mq"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -11,8 +12,8 @@ import (
 )
 
 type InfraDeps struct {
-	Pool   *pgxpool.Pool
-	Rabbit *amqp.Connection
+	Pool     *pgxpool.Pool
+	RabbitMQ *mq.Client
 }
 
 type infraOption func(*InfraDeps) error
@@ -82,7 +83,13 @@ func WithRabbit(ctx context.Context, config config.Config) infraOption {
 			return fmt.Errorf("rabbit connect: %w", err)
 		}
 
-		deps.Rabbit = conn
+		// Wrap connection in mq.Client
+		mqClient, err := mq.NewClient(conn)
+		if err != nil {
+			conn.Close()
+			return fmt.Errorf("failed to create mq client: %w", err)
+		}
+		deps.RabbitMQ = mqClient
 
 		return nil
 	}
@@ -93,10 +100,11 @@ func CloseInfraDeps(deps *InfraDeps) error {
 		deps.Pool.Close()
 	}
 
-	if deps.Rabbit != nil {
-		if err := deps.Rabbit.Close(); err != nil {
+	if deps.RabbitMQ != nil {
+		if err := deps.RabbitMQ.Close(); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"ride-hail/internal/auth"
+	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/server"
 )
@@ -36,6 +37,16 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Extract passenger ID from JWT claims in context
+	claims, ok := r.Context().Value(middleware.UserContextKey).(auth.JWTClaims)
+	if !ok {
+		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		return
+	}
+
+	// Set passenger ID from authenticated user
+	inputCreateRide.PassengerID = claims.UserID
+
 	if err := inputCreateRide.Validate(); err != nil {
 		http.Error(w, "invalid input: "+err.Error(), http.StatusBadRequest)
 		return
@@ -48,7 +59,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	bytes, _ := json.Marshal(ride)
 
