@@ -140,8 +140,7 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-	w.Write([]byte("ride websocket endpoint not implemented"))
+	h.manager.ServeWS(w, r)
 }
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
