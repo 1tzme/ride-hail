@@ -3,6 +3,7 @@ package driver
 import (
 	"context"
 	"net/http"
+
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 	"ride-hail/pkg/server"
@@ -16,7 +17,6 @@ type DriverApi struct {
 }
 
 func NewDriverApi(authService *auth.AuthService, driverService *DriverService, port string) *DriverApi {
-
 	wsManager := server.NewManager()
 	authMiddleware := middleware.AuthMiddleware(*authService)
 	handler := newHandler(*driverService)
@@ -51,6 +51,7 @@ func (d *DriverApi) Start() error {
 func (d *DriverApi) StopServer(ctx context.Context) error {
 	return d.server.Shutdown(ctx)
 }
+
 func (d *DriverApi) GetWebsocketManager() *server.Manager {
 	return d.websocketManager
 }

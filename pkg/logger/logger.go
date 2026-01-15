@@ -6,8 +6,7 @@ import (
 	"os"
 )
 
-func InitLogger(level string, pretty bool) (*slog.Logger,error) {
-
+func InitLogger(level string, pretty bool) (*slog.Logger, error) {
 	logLevel := slog.LevelInfo
 
 	switch level {
@@ -24,13 +23,13 @@ func InitLogger(level string, pretty bool) (*slog.Logger,error) {
 		logLevel = slog.LevelInfo
 	}
 	opts := &slog.HandlerOptions{
-		Level:     logLevel,
+		Level: logLevel,
 	}
 
 	var handler slog.Handler
 
 	if pretty {
-		handler = NewHandler(WithColor(true),WithLevel(logLevel),WithEncoder(JSON),WithWriter(os.Stdout))
+		handler = NewHandler(WithColor(true), WithLevel(logLevel), WithEncoder(JSON), WithWriter(os.Stdout))
 	} else {
 		handler = slog.NewJSONHandler(os.Stdout, opts)
 	}

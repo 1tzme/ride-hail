@@ -3,9 +3,10 @@ package deps
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/mq"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -32,11 +33,9 @@ func NewInfraDeps(opts ...infraOption) (*InfraDeps, error) {
 
 func WithPostgres(ctx context.Context, config config.Config) infraOption {
 	return func(deps *InfraDeps) error {
-
 		poolConfig, err := pgxpool.ParseConfig(
 			config.DatabaseConnString(),
 		)
-
 		if err != nil {
 			return err
 		}
@@ -51,7 +50,6 @@ func WithPostgres(ctx context.Context, config config.Config) infraOption {
 		poolConfig.ConnConfig.ConnectTimeout = 5 * time.Second
 
 		pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
-
 		if err != nil {
 			return err
 		}
@@ -67,7 +65,6 @@ func WithPostgres(ctx context.Context, config config.Config) infraOption {
 
 func WithRabbit(ctx context.Context, config config.Config) infraOption {
 	return func(deps *InfraDeps) error {
-
 		conn, err := amqp.DialConfig(
 
 			config.RabbitMQURL(),
@@ -78,7 +75,6 @@ func WithRabbit(ctx context.Context, config config.Config) infraOption {
 				Dial:      amqp.DefaultDial(5 * time.Second),
 			},
 		)
-
 		if err != nil {
 			return fmt.Errorf("rabbit connect: %w", err)
 		}

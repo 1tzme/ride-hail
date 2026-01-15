@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/sqlc"
 )
@@ -49,7 +50,6 @@ func (s *AuthService) SignUp(ctx context.Context, input RegisterInput, role core
 		Salt:         salt,
 		Attrs:        input.Attrs,
 	})
-
 	if err != nil {
 		return "", err
 	}
@@ -81,7 +81,6 @@ func (s *AuthService) LogIn(ctx context.Context, input LoginInput) (string, erro
 		Email:  user.Email,
 		Role:   user.Role,
 	})
-
 	if err != nil {
 		return "", err
 	}

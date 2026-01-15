@@ -22,5 +22,4 @@ func TimeToPgxTime(t time.Time) pgtype.Timestamp {
 	var ts pgtype.Timestamp
 	_ = ts.Scan(t)
 	return ts
-
 }

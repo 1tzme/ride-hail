@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+
 	"ride-hail/pkg/sqlc"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -72,7 +73,7 @@ func (s *AdminService) GetSystemMetrics(ctx context.Context) (*SystemMetrics, er
 	revenueFloat := numericToFloat64(todayRevenue)
 	waitTimeFloat := numericToFloat64(avgWaitTime)
 	durationFloat := numericToFloat64(avgRideDuration)
-	
+
 	var cancellationFloat float64
 	if cancellationRate != nil {
 		if val, ok := cancellationRate.(float64); ok {
@@ -99,7 +100,7 @@ func numericToFloat64(val interface{}) float64 {
 	if val == nil {
 		return 0.0
 	}
-	
+
 	// Check if it's a pgtype.Numeric
 	if num, ok := val.(pgtype.Numeric); ok {
 		f8, err := num.Float64Value()
@@ -108,12 +109,12 @@ func numericToFloat64(val interface{}) float64 {
 		}
 		return f8.Float64
 	}
-	
+
 	// Check if it's already a float64
 	if f64, ok := val.(float64); ok {
 		return f64
 	}
-	
+
 	return 0.0
 }
 

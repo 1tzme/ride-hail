@@ -65,6 +65,7 @@ type Handler struct {
 func (h *Handler) Enabled(ctx context.Context, level slog.Level) bool {
 	return h.handler.Enabled(ctx, level)
 }
+
 func (h *Handler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	return &Handler{
 		handler:          h.handler.WithAttrs(attrs),
@@ -78,6 +79,7 @@ func (h *Handler) WithAttrs(attrs []slog.Attr) slog.Handler {
 		groups:           h.groups,
 	}
 }
+
 func (h *Handler) WithGroup(name string) slog.Handler {
 	if name == "" {
 		return h
@@ -97,6 +99,7 @@ func (h *Handler) WithGroup(name string) slog.Handler {
 		groups:           newGroups,
 	}
 }
+
 func (h *Handler) computeAttrs(ctx context.Context, r slog.Record) (map[string]any, error) {
 	h.mutex.Lock()
 	defer func() {
@@ -113,6 +116,7 @@ func (h *Handler) computeAttrs(ctx context.Context, r slog.Record) (map[string]a
 	}
 	return attrs, nil
 }
+
 func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	colorize := func(code int, value string) string {
 		return value
@@ -212,6 +216,7 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	}
 	return nil
 }
+
 func suppressDefaults(
 	next func([]string, slog.Attr) slog.Attr,
 ) func([]string, slog.Attr) slog.Attr {
@@ -271,6 +276,7 @@ func WithWriter(writer io.Writer) Option {
 		h.writer = writer
 	}
 }
+
 func WithColor(x ...bool) Option {
 	return func(h *handlerOptions) {
 		for i := range x {
@@ -278,6 +284,7 @@ func WithColor(x ...bool) Option {
 		}
 	}
 }
+
 func WithOutputEmptyAttrs(x ...bool) Option {
 	return func(h *handlerOptions) {
 		for i := range x {
@@ -285,6 +292,7 @@ func WithOutputEmptyAttrs(x ...bool) Option {
 		}
 	}
 }
+
 func WithEncoder(e Encoder) Option {
 	return func(h *handlerOptions) {
 		switch e {
@@ -295,6 +303,7 @@ func WithEncoder(e Encoder) Option {
 		}
 	}
 }
+
 func WithLevel(lvl slog.Leveler) Option {
 	return func(h *handlerOptions) {
 		h.Level = lvl

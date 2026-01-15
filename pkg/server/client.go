@@ -2,9 +2,10 @@ package server
 
 import (
 	"log/slog"
-	"ride-hail/pkg/uuid"
 	"sync"
 	"time"
+
+	"ride-hail/pkg/uuid"
 
 	"github.com/gorilla/websocket"
 )

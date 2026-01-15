@@ -20,7 +20,6 @@ func (h *HandlerMiddleware) Enabled(ctx context.Context, rec slog.Level) bool {
 }
 
 func (h *HandlerMiddleware) Handle(ctx context.Context, r slog.Record) error {
-
 	if c, ok := ctx.Value(ctxLoggerKey).(logCtx); ok {
 
 		if c.requestID != "" {

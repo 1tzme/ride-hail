@@ -1,7 +1,6 @@
 package driver
 
-type DriverService struct {
-}
+type DriverService struct{}
 
 func NewDriverService() *DriverService {
 	return &DriverService{}

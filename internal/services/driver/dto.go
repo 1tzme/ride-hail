@@ -48,8 +48,8 @@ func (r *LocationUpdateRequest) Validate() error {
 }
 
 type StartRideRequest struct {
-	RideID   string  `json:"ride_id"`
-	Latitude float64 `json:"driver_location.latitude"`
+	RideID    string  `json:"ride_id"`
+	Latitude  float64 `json:"driver_location.latitude"`
 	Longitude float64 `json:"driver_location.longitude"`
 }
 
@@ -67,10 +67,10 @@ func (r *StartRideRequest) Validate() error {
 }
 
 type CompleteRideRequest struct {
-	RideID               string  `json:"ride_id"`
-	FinalLatitude        float64 `json:"final_location.latitude"`
-	FinalLongitude       float64 `json:"final_location.longitude"`
-	ActualDistanceKm     float64 `json:"actual_distance_km"`
+	RideID                string  `json:"ride_id"`
+	FinalLatitude         float64 `json:"final_location.latitude"`
+	FinalLongitude        float64 `json:"final_location.longitude"`
+	ActualDistanceKm      float64 `json:"actual_distance_km"`
 	ActualDurationMinutes int     `json:"actual_duration_minutes"`
 }
 
@@ -94,22 +94,22 @@ func (r *CompleteRideRequest) Validate() error {
 }
 
 type OnlineResponse struct {
-	Status         string              `json:"status"`
-	SessionID      string              `json:"session_id"`
-	Message        string              `json:"message"`
+	Status    string `json:"status"`
+	SessionID string `json:"session_id"`
+	Message   string `json:"message"`
 }
 
 type OfflineResponse struct {
-	Status         string              `json:"status"`
-	SessionID      string              `json:"session_id"`
-	SessionSummary *SessionSummary     `json:"session_summary,omitempty"`
-	Message        string              `json:"message"`
+	Status         string          `json:"status"`
+	SessionID      string          `json:"session_id"`
+	SessionSummary *SessionSummary `json:"session_summary,omitempty"`
+	Message        string          `json:"message"`
 }
 
 type SessionSummary struct {
-	DurationHours   float64 `json:"duration_hours"`
-	RidesCompleted  int     `json:"rides_completed"`
-	Earnings        float64 `json:"earnings"`
+	DurationHours  float64 `json:"duration_hours"`
+	RidesCompleted int     `json:"rides_completed"`
+	Earnings       float64 `json:"earnings"`
 }
 
 type LocationUpdateResponse struct {
@@ -125,18 +125,17 @@ type StartRideResponse struct {
 }
 
 type CompleteRideResponse struct {
-	RideID          string    `json:"ride_id"`
-	Status          string    `json:"status"`
-	CompletedAt     time.Time `json:"completed_at"`
-	DriverEarnings  float64   `json:"driver_earnings"`
-	Message         string    `json:"message"`
+	RideID         string    `json:"ride_id"`
+	Status         string    `json:"status"`
+	CompletedAt    time.Time `json:"completed_at"`
+	DriverEarnings float64   `json:"driver_earnings"`
+	Message        string    `json:"message"`
 }
 
 type ErrorResponse struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
 }
-
 
 type OnlineInput struct {
 	DriverID  string
