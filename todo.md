@@ -378,28 +378,28 @@
 - [x] Create `cmd/admin-service/main.go` with service initialization
 - [x] Initialize database connection
 - [x] Service runner and graceful shutdown setup
-- [ ] Create handler functions
-- [ ] Implement routing
-- [ ] Add HTTP middleware stack
+- [x] Create handler functions
+- [x] Implement routing
+- [x] Add HTTP middleware stack
 
 ### 5.2 REST API Endpoints
-- [x] GET `/admin/overview` - System metrics overview (route exists, handler stub)
+- [x] GET `/admin/overview` - System metrics overview (fully implemented)
   - [x] DTO structure complete (SystemMetrics, OverviewResponse)
-  - [ ] Query ride statistics (active, completed, cancelled)
-  - [ ] Query driver statistics (available, busy, offline) <!-- REQUIRES: Driver data from driver service -->
-  - [ ] Calculate averages (wait time, ride duration)
-  - [ ] Calculate revenue metrics
-  - [ ] Driver distribution by vehicle type
+  - [x] Query ride statistics (active, completed, cancelled)
+  - [x] Query driver statistics (available, busy, offline)
+  - [x] Calculate averages (wait time, ride duration)
+  - [x] Calculate revenue metrics
+  - [x] Driver distribution by vehicle type
   - [ ] Identify hotspots (optional: requires geospatial analysis)
-  - [ ] Return comprehensive metrics JSON
+  - [x] Return comprehensive metrics JSON
 
-- [x] GET `/admin/rides/active` - List active rides (route exists, handler stub)
+- [x] GET `/admin/rides/active` - List active rides (fully implemented)
   - [x] DTO structure complete (ActiveRidesResponse, pagination support)
-  - [ ] Pagination support (page, page_size)
-  - [ ] Query active rides (MATCHED, EN_ROUTE, ARRIVED, IN_PROGRESS)
-  - [ ] Join with passenger, driver, coordinates data
-  - [ ] Calculate progress metrics (distance completed/remaining)
-  - [ ] Return paginated ride list
+  - [x] Pagination support (page, page_size)
+  - [x] Query active rides (MATCHED, EN_ROUTE, ARRIVED, IN_PROGRESS)
+  - [x] Join with passenger, driver, coordinates data
+  - [ ] Calculate progress metrics (distance completed/remaining) - requires additional queries
+  - [x] Return paginated ride list
 
 ### 5.3 Analytics Queries
 - [ ] Leverage existing analytics queries:
@@ -416,8 +416,8 @@
 - [x] Middleware package integrated
 - [x] JWT token validation middleware implementation
 - [x] Middleware integrated into admin service routing
-- [ ] Admin role verification in handlers
-- [ ] Audit logging for admin actions
+- [x] Admin role verification in handlers
+- [x] Audit logging for admin actions
 
 ---
 
