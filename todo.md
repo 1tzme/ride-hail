@@ -168,10 +168,10 @@
   - [x] Input validation (coordinates, addresses) - DTO validation complete
   - [x] Coordinate range validation (-90 to 90 lat, -180 to 180 lng)
   - [x] Fare calculation logic structure (DTO supports estimated fare)
-  - [ ] Implement actual ride creation in database with REQUESTED status
-  - [ ] Publish ride request to `ride_topic`
-  - [ ] Start 2-minute timeout timer
-  - [ ] Return ride details (id, number, status, estimated fare)
+  - [x] Implement actual ride creation in database with REQUESTED status
+  - [x] Publish ride request to `ride_topic`
+  - [x] Start 2-minute timeout timer
+  - [x] Return ride details (id, number, status, estimated fare)
 
 - [x] POST `/rides/{ride_id}/cancel` - Cancel ride (route exists, handler stub present)
   - [x] Input validation (cancellation reason, max 500 chars)
