@@ -193,13 +193,13 @@
 
 ### 3.5 Message Queue Integration (Ride Service)
 - [x] RabbitMQ client initialized in ride service
-- [ ] Consumer for `driver_responses` queue
+- [ ] Consumer for `driver_responses` queue <!-- REQUIRES: Driver service to publish responses -->
   - [ ] Process driver acceptance/rejection
   - [ ] Update ride status to MATCHED
   - [ ] Send match notification to passenger via WebSocket
   - [ ] Handle timeout if no driver accepts
 
-- [ ] Consumer for `location_fanout` exchange
+- [ ] Consumer for `location_fanout` exchange <!-- REQUIRES: Driver service to publish locations -->
   - [ ] Process driver location updates
   - [ ] Calculate ETA to pickup/destination
   - [ ] Forward location to passenger via WebSocket
@@ -230,19 +230,21 @@
 ## Phase 4: Driver & Location Service Implementation (IN PROGRESS - Service Structure Complete)
 
 ### 4.1 Service Structure
+<!-- DRIVER SERVICE PLACEHOLDER: Structure exists but handlers not implemented -->
 - [x] Create `cmd/driver-service/main.go` with service initialization
 - [x] Initialize database connection
 - [x] Initialize RabbitMQ connection
 - [x] Initialize WebSocket manager
 - [x] Service runner and graceful shutdown setup
-- [ ] Create handler functions
-- [ ] Implement routing
-- [ ] Add HTTP middleware stack
+- [ ] Create handler functions <!-- REQUIRES: Driver service work -->
+- [ ] Implement routing <!-- REQUIRES: Driver service work -->
+- [ ] Add HTTP middleware stack <!-- REQUIRES: Driver service work -->
 
 ### 4.2 REST API Endpoints
+<!-- DRIVER SERVICE PLACEHOLDER: Routes declared but handlers return StatusNotImplemented -->
 - [x] POST `/drivers/{driver_id}/online` - Driver goes online (route exists, handler stub)
   - [x] Input validation (coordinates)
-  - [ ] Validate driver credentials
+  - [ ] Validate driver credentials <!-- REQUIRES: Driver service work -->
   - [ ] Create driver session
   - [ ] Update driver status to AVAILABLE
   - [ ] Store initial location
@@ -280,8 +282,9 @@
   - [ ] Publish completion event
 
 ### 4.3 Driver Matching Algorithm
-- [ ] Consume ride requests from `driver_matching` queue
-- [ ] Implement PostGIS-based location query:
+<!-- REQUIRES: Driver service implementation - core matching logic -->
+- [ ] Consume ride requests from `driver_matching` queue <!-- REQUIRES: Driver service work -->
+- [ ] Implement PostGIS-based location query: <!-- REQUIRES: Driver service work -->
   - [ ] Find available drivers within 5km radius
   - [ ] Filter by vehicle type
   - [ ] Order by distance and rating
@@ -292,9 +295,10 @@
 - [ ] Publish driver match response when accepted
 
 ### 4.4 WebSocket Connection for Drivers
+<!-- DRIVER SERVICE PLACEHOLDER: WebSocket endpoint declared but not implemented -->
 - [x] WebSocket manager initialized in driver service
 - [x] `/ws/drivers/{driver_id}` endpoint declared in route
-- [ ] Implement WebSocket upgrade in handler
+- [ ] Implement WebSocket upgrade in handler <!-- REQUIRES: Driver service work -->
 - [ ] Add connection authentication (JWT validation within 5 seconds)
 - [ ] Implement keep-alive (ping/pong every 30s)
 - [ ] Connection manager for driver clients
@@ -307,8 +311,9 @@
 - [ ] Handle driver location updates from WebSocket
 
 ### 4.5 Location Tracking System
-- [ ] Real-time location update processing
-- [ ] Update coordinates table with transaction:
+<!-- REQUIRES: Driver service implementation - location updates from drivers -->
+- [ ] Real-time location update processing <!-- REQUIRES: Driver service work -->
+- [ ] Update coordinates table with transaction: <!-- REQUIRES: Driver service work -->
   - [ ] Set previous location to is_current=false
   - [ ] Insert new current location
 - [ ] Archive previous coordinates to location_history
@@ -317,8 +322,9 @@
 - [ ] Rate limiting mechanism (1 update per 3 seconds)
 
 ### 4.6 Message Queue Integration (Driver Service)
+<!-- REQUIRES: Driver service implementation - message queue consumers/publishers -->
 - [x] RabbitMQ client initialized in driver service
-- [ ] Consumer for `ride_requests` queue
+- [ ] Consumer for `ride_requests` queue <!-- REQUIRES: Driver service work -->
   - [ ] Process ride matching requests
   - [ ] Run matching algorithm
   - [ ] Send ride offers to drivers
@@ -335,18 +341,20 @@
   - [ ] Publish to `location_fanout` for location updates
 
 ### 4.7 Driver Session Management
-- [ ] Create session on driver going online
-- [ ] Track session duration
+<!-- REQUIRES: Driver service implementation - session lifecycle management -->
+- [ ] Create session on driver going online <!-- REQUIRES: Driver service work -->
+- [ ] Track session duration <!-- REQUIRES: Driver service work -->
 - [ ] Track rides completed in session
 - [ ] Track earnings in session
 - [ ] End session on driver going offline
 - [ ] Provide session summary
 
 ### 4.8 Authentication & Authorization
+<!-- DRIVER SERVICE PLACEHOLDER: Middleware integrated but handler-level auth not implemented -->
 - [x] Middleware package integrated
 - [x] JWT token validation middleware implementation
 - [x] Middleware integrated into driver service routing
-- [ ] Driver role verification in handlers
+- [ ] Driver role verification in handlers <!-- REQUIRES: Driver service work -->
 - [ ] Resource-level authorization (driver can only update their own data)
 
 ---
@@ -365,7 +373,7 @@
 - [x] GET `/admin/overview` - System metrics overview (route exists, handler stub)
   - [x] DTO structure complete (SystemMetrics, OverviewResponse)
   - [ ] Query ride statistics (active, completed, cancelled)
-  - [ ] Query driver statistics (available, busy, offline)
+  - [ ] Query driver statistics (available, busy, offline) <!-- REQUIRES: Driver data from driver service -->
   - [ ] Calculate averages (wait time, ride duration)
   - [ ] Calculate revenue metrics
   - [ ] Driver distribution by vehicle type
@@ -635,9 +643,9 @@
 2. ✅ **Set up service infrastructure** - DONE (all three services with runners and shutdown)
 3. 🔄 **Implement Ride Service REST endpoints** - IN PROGRESS (structure ready)
 4. **Next:** Add WebSocket support for passengers
-5. **Next:** Implement Driver Service REST endpoints
-6. **Next:** Add WebSocket support for drivers
-7. **Next:** Implement driver matching algorithm
+5. **Next:** Implement Driver Service REST endpoints <!-- REQUIRES: Driver service work (another developer) -->
+6. **Next:** Add WebSocket support for drivers <!-- REQUIRES: Driver service work (another developer) -->
+7. **Next:** Implement driver matching algorithm <!-- REQUIRES: Driver service work (another developer) -->
 8. **Next:** Integrate message queue consumers/publishers
 9. **Next:** Implement location tracking system
 10. **Next:** Add Admin Service endpoints
