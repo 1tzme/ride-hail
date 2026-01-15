@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
+	"time"
+
 	"ride-hail/internal/deps"
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/group"
-	"ride-hail/pkg/mq"
-	"syscall"
-	"time"
 )
 
 func DriverRun(ctx context.Context, config config.Config) error {
@@ -19,7 +19,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 		deps.WithRabbit(ctx, config),
 		deps.WithPostgres(ctx, config),
 	)
-
 	if err != nil {
 		return err
 	}
@@ -27,7 +26,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 		deps.WithAuthService(infra),
 		deps.WithDriverService(infra),
 	)
-
 	if err != nil {
 		return err
 	}
@@ -35,7 +33,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	api, err := deps.NewApiDeps(
 		deps.WithDriverApi(app, config),
 	)
-
 	if err != nil {
 		return err
 	}
@@ -123,7 +120,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
 		err := api.DriverApi.StopServer(ctxWithTimeout)
-
 		if err != nil {
 			slog.Error("failed to stop Driver API server", slog.String("error", err.Error()))
 			return err

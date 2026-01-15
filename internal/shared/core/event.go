@@ -1,12 +1,11 @@
 package core
 
-type Event interface{
+type Event interface {
 	Name() string
 	Payload() []byte
 }
 
-type ShutdownEvent struct{
-}
+type ShutdownEvent struct{}
 
 func (s ShutdownEvent) Name() string {
 	return "shutdown"

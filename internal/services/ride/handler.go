@@ -39,15 +39,15 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract passenger ID from JWT claims in context
-	claims, ok := r.Context().Value(middleware.UserContextKey).(auth.JWTClaims)
-	if !ok {
+	// Extract passenger ID from JWT claims using context helper
+	passengerID, err := middleware.GetUserIDFromContext(r.Context())
+	if err != nil {
 		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
 		return
 	}
 
 	// Set passenger ID from authenticated user
-	inputCreateRide.PassengerID = claims.UserID
+	inputCreateRide.PassengerID = passengerID
 
 	if err := inputCreateRide.Validate(); err != nil {
 		http.Error(w, "invalid input: "+err.Error(), http.StatusBadRequest)
@@ -81,9 +81,9 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract passenger ID from JWT claims in context
-	claims, ok := r.Context().Value(middleware.UserContextKey).(auth.JWTClaims)
-	if !ok {
+	// Extract passenger ID from JWT claims using context helper
+	passengerID, err := middleware.GetUserIDFromContext(r.Context())
+	if err != nil {
 		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
 		return
 	}
@@ -109,7 +109,7 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Cancel the ride
-	response, err := h.service.CancelRide(r.Context(), rideID, claims.UserID, cancelReq.Reason)
+	response, err := h.service.CancelRide(r.Context(), rideID, passengerID, cancelReq.Reason)
 	if err != nil {
 		// Check for specific error types
 		if err.Error() == "ride not found: no rows in result set" || err.Error() == "ride not found: sql: no rows in result set" {

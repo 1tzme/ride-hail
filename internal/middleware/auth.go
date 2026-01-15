@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
+
 	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/core"
 	"strings"
@@ -39,12 +41,12 @@ func AuthMiddleware(authService auth.AuthService, role core.UserRole) Middleware
 			}
 
 			session, err := authService.ParseToken(token)
-
 			if err != nil {
 				if err == auth.ErrUnauthorized {
 					http.Error(w, "Unauthorized", http.StatusUnauthorized)
 					return
 				}
+
 
 				slog.Error("Auth middleware error parsing token", slog.String("error", err.Error()))
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)

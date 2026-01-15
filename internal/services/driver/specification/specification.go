@@ -23,7 +23,7 @@ type Location struct {
 	AccuracyMeters float64
 	SpeedKmh       float64
 	HeadingDegrees float64
-	Timestamp      int64 
+	Timestamp      int64
 }
 
 type RideRequest struct {

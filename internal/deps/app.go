@@ -2,6 +2,7 @@ package deps
 
 import (
 	"fmt"
+
 	"ride-hail/internal/auth"
 	"ride-hail/internal/services/admin"
 	"ride-hail/internal/services/driver"

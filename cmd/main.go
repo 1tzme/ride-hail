@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+
 	"ride-hail/internal/runner"
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/logger"
@@ -19,7 +20,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	log, err := logger.InitLogger(cfg.LogLevel,true)
+	log, err := logger.InitLogger(cfg.LogLevel, true)
 	if err != nil {
 		fmt.Println("Failed to initialize logger:", err)
 		os.Exit(1)
@@ -31,5 +32,4 @@ func main() {
 		slog.Error("Application error", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
-
 }

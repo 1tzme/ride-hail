@@ -40,7 +40,6 @@ func (t *Ticker) Start(ctx context.Context, interval time.Duration, handle func(
 			ticker.Reset(interval)
 		}
 	}
-
 }
 
 func (t *Ticker) UpdateInterval(d time.Duration) error {

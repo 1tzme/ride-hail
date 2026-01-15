@@ -2,8 +2,9 @@ package auth
 
 import (
 	"errors"
-	"ride-hail/pkg/uuid"
 	"time"
+
+	"ride-hail/pkg/uuid"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -44,7 +45,6 @@ func parseToken(tokenString string) (JWTClaims, error) {
 			return jwtSecret, nil
 		},
 	)
-
 	if err != nil {
 		return JWTClaims{}, err
 	}

@@ -3,12 +3,14 @@ package mq
 import (
 	"context"
 	"fmt"
-	amqp "github.com/rabbitmq/amqp091-go"
 	"log/slog"
 	"math"
-	"ride-hail/pkg/utils"
 	"sync"
 	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+
+	"ride-hail/pkg/utils"
 )
 
 type Config struct {
@@ -26,6 +28,7 @@ func LoadMqConfig() (Config, error) {
 		Password: utils.GetEnv("RABBITMQ_PASSWORD", "guest"),
 	}, nil
 }
+
 func (c Config) Url() string {
 	return fmt.Sprintf("amqp://%s:%s@%s:%s/", c.UserName, c.Password, c.Host, c.Port)
 }
@@ -45,6 +48,7 @@ type Client struct {
 func Connect(config Config) (*amqp.Connection, error) {
 	return amqp.Dial(config.Url())
 }
+
 func NewClient(conn *amqp.Connection) (*Client, error) {
 	ch, err := conn.Channel()
 	if err != nil {
@@ -172,6 +176,7 @@ func (c *Client) waitForConnection(ctx context.Context) error {
 		return ctx.Err()
 	}
 }
+
 func (c *Client) Close() error {
 	c.closeMutex.Lock()
 	c.closed = true
@@ -181,26 +186,32 @@ func (c *Client) Close() error {
 	}
 	return c.conn.Close()
 }
+
 func (c *Client) CreateQueue(name string, durable, autoDelete bool) error {
 	_, err := c.ch.QueueDeclare(name, durable, autoDelete, false, false, nil)
 	return err
 }
+
 func (c *Client) CreateQueueWithArgs(name string, durable, autoDelete bool, args amqp.Table) error {
 	_, err := c.ch.QueueDeclare(name, durable, autoDelete, false, false, args)
 	return err
 }
+
 func (c *Client) CreateBinding(name, binding, exchange string) error {
 	return c.ch.QueueBind(name, binding, exchange, false, nil)
 }
+
 func (c *Client) Send(ctx context.Context, exchange, routingKey string, optinions amqp.Publishing) error {
 	if err := c.waitForConnection(ctx); err != nil {
 		return fmt.Errorf("connection not ready: %w", err)
 	}
 	return c.ch.PublishWithContext(ctx, exchange, routingKey, true, false, optinions)
 }
+
 func (c *Client) Consume(queue, consumer string, autoAck bool) (<-chan amqp.Delivery, error) {
 	return c.ch.Consume(queue, consumer, autoAck, false, false, false, nil)
 }
+
 func (c *Client) CreateExchange(name, kind string, durable, autoDelete bool) error {
 	return c.ch.ExchangeDeclare(
 		name,
@@ -212,6 +223,7 @@ func (c *Client) CreateExchange(name, kind string, durable, autoDelete bool) err
 		nil,
 	)
 }
+
 func (c *Client) SetQos(prefetchCount int) error {
 	return c.ch.Qos(prefetchCount, 0, false)
 }

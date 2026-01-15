@@ -3,8 +3,9 @@ package config
 import (
 	"fmt"
 	"os"
-	"ride-hail/pkg/utils"
 	"strconv"
+
+	"ride-hail/pkg/utils"
 )
 
 // Config holds all service configurations

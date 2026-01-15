@@ -18,7 +18,6 @@ func (w *wrappedWriter) WriteHeader(status int) {
 
 func LoggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-
 		start := time.Now()
 
 		wrapped := &wrappedWriter{

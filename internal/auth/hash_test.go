@@ -9,7 +9,6 @@ func TestHashPassword(t *testing.T) {
 	password := "testPassword123"
 
 	salt, hash, err := hashPassword(password)
-
 	if err != nil {
 		t.Fatalf("hashPassword returned error: %v", err)
 	}

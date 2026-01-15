@@ -3,6 +3,7 @@ package driver
 import (
 	"context"
 	"net/http"
+
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
@@ -17,7 +18,6 @@ type DriverApi struct {
 }
 
 func NewDriverApi(authService *auth.AuthService, driverService *DriverService, port string) *DriverApi {
-
 	wsManager := server.NewManager()
 	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRoleDriver)
 	handler := newHandler(driverService, authService, wsManager)
