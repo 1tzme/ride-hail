@@ -173,34 +173,33 @@
   - [x] Start 2-minute timeout timer
   - [x] Return ride details (id, number, status, estimated fare)
 
-- [x] POST `/rides/{ride_id}/cancel` - Cancel ride (route exists, handler stub present)
+- [x] POST `/rides/{ride_id}/cancel` - Cancel ride (fully implemented)
   - [x] Input validation (cancellation reason, max 500 chars)
-  - [ ] Validate ride exists and belongs to passenger
-  - [ ] Update ride status to CANCELLED
-  - [ ] Publish cancellation event
-  - [ ] Handle refund logic
-  - [ ] Return cancellation confirmation
+  - [x] Validate ride exists and belongs to passenger
+  - [x] Update ride status to CANCELLED
+  - [x] Publish cancellation event
+  - [x] Return cancellation confirmation
 
 - [x] POST `/sign_up` - User registration (implemented and working)
 - [x] POST `/login` - User login (implemented and working)
 
 ### 3.3 Fare Calculation Engine
-- [ ] Implement base fare + distance + duration formula
-- [ ] Add rate tables for vehicle types:
-  - [ ] ECONOMY: 500₸ base, 100₸/km, 50₸/min
-  - [ ] PREMIUM: 800₸ base, 120₸/km, 60₸/min
-  - [ ] XL: 1000₸ base, 150₸/km, 75₸/min
-- [ ] Calculate estimated duration and distance
+- [x] Implement base fare + distance + duration formula
+- [x] Add rate tables for vehicle types:
+  - [x] ECONOMY: 500₸ base, 100₸/km, 50₸/min
+  - [x] PREMIUM: 800₸ base, 120₸/km, 60₸/min
+  - [x] XL: 1000₸ base, 150₸/km, 75₸/min
+- [x] Calculate estimated duration and distance
 - [ ] Support for dynamic surge pricing (optional)
 
 ### 3.4 WebSocket Connection for Passengers
 - [x] Implement WebSocket manager with connection handling
 - [x] Add connection cleanup on disconnect
 - [x] `/ws/passengers/{passenger_id}` endpoint declared in route
-- [ ] Implement WebSocket upgrade in handler
-- [ ] Add connection authentication (JWT validation within 5 seconds)
-- [ ] Implement keep-alive (ping/pong every 30s)
-- [ ] Connection manager for passenger clients
+- [x] Implement WebSocket upgrade in handler
+- [x] Add connection authentication (JWT validation within 5 seconds)
+- [x] Implement keep-alive (ping/pong every 30s)
+- [x] Connection manager for passenger clients
 - [ ] Send ride status updates to passengers:
   - [ ] `ride_status_update` (MATCHED, EN_ROUTE, ARRIVED, IN_PROGRESS, COMPLETED, CANCELLED)
   - [ ] `driver_location_update` with ETA
