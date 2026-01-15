@@ -144,7 +144,7 @@ func LoadConfigFromEnv() (*Config, error) {
 			Port:     utils.GetEnv("DB_PORT", "5432"),
 			User:     utils.GetEnv("DB_USER", "postgres"),
 			Password: utils.GetEnv("DB_PASSWORD", "postgres"),
-			Database: utils.GetEnv("DB_NAME", "ride-hail"),
+			Database: utils.GetEnv("DB_NAME", "ride_hail"),
 		},
 		RabbitMQ: RabbitMQConfig{
 			Host:     utils.GetEnv("RABBITMQ_HOST", "localhost"),
@@ -217,7 +217,7 @@ func (c *Config) Validate() error {
 
 // DatabaseConnString returns the PostgreSQL connection string
 func (c *Config) DatabaseConnString() string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s",
+	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
 		c.Database.User,
 		c.Database.Password,
 		c.Database.Host,

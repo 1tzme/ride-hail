@@ -4,7 +4,7 @@ services:
         environment:
             POSTGRES_USER: postgres
             POSTGRES_PASSWORD: postgres
-            POSTGRES_DB: ride-hail
+            POSTGRES_DB: ride_hail
         volumes:
             - db_data:/var/lib/postgresql/data
         ports:
@@ -31,7 +31,7 @@ services:
 
     migrator:
         image: migrate/migrate
-        command: [ "-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/ride-hail?sslmode=disable", "up" ]
+        command: [ "-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/ride_hail?sslmode=disable", "up" ]
         volumes:
             - ./migrations:/migrations:ro
         depends_on:
