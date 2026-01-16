@@ -3,12 +3,13 @@ package specification
 import (
 	"time"
 
+	"ride-hail/internal/services/driver"
 	"ride-hail/pkg/geo"
 )
 
 type LocationIsValidSpec struct{}
 
-func (s *LocationIsValidSpec) IsSatisfiedBy(location Location) bool {
+func (s *LocationIsValidSpec) IsSatisfiedBy(location driver.Location) bool {
 	if location.Latitude < -90 || location.Latitude > 90 {
 		return false
 	}
@@ -28,7 +29,7 @@ func NewLocationHasValidAccuracySpec(maxAccuracyMeters float64) *LocationHasVali
 	return &LocationHasValidAccuracySpec{MaxAccuracyMeters: maxAccuracyMeters}
 }
 
-func (s *LocationHasValidAccuracySpec) IsSatisfiedBy(location Location) bool {
+func (s *LocationHasValidAccuracySpec) IsSatisfiedBy(location driver.Location) bool {
 	if location.AccuracyMeters < 0 {
 		return false
 	}
@@ -43,7 +44,7 @@ func NewLocationSpeedIsValidSpec(maxSpeedKmh float64) *LocationSpeedIsValidSpec 
 	return &LocationSpeedIsValidSpec{MaxSpeedKmh: maxSpeedKmh}
 }
 
-func (s *LocationSpeedIsValidSpec) IsSatisfiedBy(location Location) bool {
+func (s *LocationSpeedIsValidSpec) IsSatisfiedBy(location driver.Location) bool {
 	if location.SpeedKmh < 0 {
 		return false
 	}
@@ -52,48 +53,46 @@ func (s *LocationSpeedIsValidSpec) IsSatisfiedBy(location Location) bool {
 
 type LocationHeadingIsValidSpec struct{}
 
-func (s *LocationHeadingIsValidSpec) IsSatisfiedBy(location Location) bool {
+func (s *LocationHeadingIsValidSpec) IsSatisfiedBy(location driver.Location) bool {
 	return location.HeadingDegrees >= 0 && location.HeadingDegrees <= 360
 }
 
 type LocationIsRecentSpec struct {
-	MaxAgeSeconds int64
+	MaxAge time.Duration
 }
 
-func NewLocationIsRecentSpec(maxAgeSeconds int64) *LocationIsRecentSpec {
-	return &LocationIsRecentSpec{MaxAgeSeconds: maxAgeSeconds}
+func NewLocationIsRecentSpec(maxAge time.Duration) *LocationIsRecentSpec {
+	return &LocationIsRecentSpec{MaxAge: maxAge}
 }
 
-func (s *LocationIsRecentSpec) IsSatisfiedBy(location Location) bool {
-	now := time.Now().Unix()
-	age := now - location.Timestamp
-	return age >= 0 && age <= s.MaxAgeSeconds
+func (s *LocationIsRecentSpec) IsSatisfiedBy(location driver.Location) bool {
+	age := time.Since(location.UpdatedAt)
+	return age >= 0 && age <= s.MaxAge
 }
 
 type LocationUpdateRateLimitSpec struct {
-	MinIntervalSeconds int64
+	MinInterval time.Duration
 }
 
-func NewLocationUpdateRateLimitSpec(minIntervalSeconds int64) *LocationUpdateRateLimitSpec {
+func NewLocationUpdateRateLimitSpec(minInterval time.Duration) *LocationUpdateRateLimitSpec {
 	return &LocationUpdateRateLimitSpec{
-		MinIntervalSeconds: minIntervalSeconds,
+		MinInterval: minInterval,
 	}
 }
 
-func (s *LocationUpdateRateLimitSpec) IsSatisfiedBy(update LocationUpdate) bool {
-	if update.LastUpdateTime == 0 {
+func (s *LocationUpdateRateLimitSpec) IsSatisfiedBy(update driver.LocationUpdate) bool {
+	if update.LastUpdateTime.IsZero() {
 		return true
 	}
 
-	now := time.Now().Unix()
-	timeSinceLastUpdate := now - update.LastUpdateTime
+	timeSinceLastUpdate := time.Since(update.LastUpdateTime)
 
-	return timeSinceLastUpdate >= s.MinIntervalSeconds
+	return timeSinceLastUpdate >= s.MinInterval
 }
 
 type LocationUpdateHasValidDataSpec struct{}
 
-func (s *LocationUpdateHasValidDataSpec) IsSatisfiedBy(update LocationUpdate) bool {
+func (s *LocationUpdateHasValidDataSpec) IsSatisfiedBy(update driver.LocationUpdate) bool {
 	location := update.Location
 
 	if !(&LocationIsValidSpec{}).IsSatisfiedBy(location) {
@@ -112,7 +111,7 @@ func (s *LocationUpdateHasValidDataSpec) IsSatisfiedBy(update LocationUpdate) bo
 		return false
 	}
 
-	if !NewLocationIsRecentSpec(10).IsSatisfiedBy(update.Location) {
+	if !NewLocationIsRecentSpec(10 * time.Second).IsSatisfiedBy(update.Location) {
 		return false
 	}
 
@@ -121,12 +120,12 @@ func (s *LocationUpdateHasValidDataSpec) IsSatisfiedBy(update LocationUpdate) bo
 
 type LocationCanBeAcceptedSpec struct{}
 
-func (s *LocationCanBeAcceptedSpec) IsSatisfiedBy(update LocationUpdate) bool {
+func (s *LocationCanBeAcceptedSpec) IsSatisfiedBy(update driver.LocationUpdate) bool {
 	if !(&LocationUpdateHasValidDataSpec{}).IsSatisfiedBy(update) {
 		return false
 	}
 
-	if !NewLocationUpdateRateLimitSpec(3).IsSatisfiedBy(update) {
+	if !NewLocationUpdateRateLimitSpec(3 * time.Second).IsSatisfiedBy(update) {
 		return false
 	}
 
@@ -147,7 +146,7 @@ func NewLocationIsWithinServiceAreaSpec(centerLat, centerLng, radiusKm float64) 
 	}
 }
 
-func (s *LocationIsWithinServiceAreaSpec) IsSatisfiedBy(location Location) bool {
+func (s *LocationIsWithinServiceAreaSpec) IsSatisfiedBy(location driver.Location) bool {
 	if !(&LocationIsValidSpec{}).IsSatisfiedBy(location) {
 		return false
 	}
@@ -162,18 +161,18 @@ func (s *LocationIsWithinServiceAreaSpec) IsSatisfiedBy(location Location) bool 
 
 // проверяет, что движение водителя реалистично (используется для защиты от GPS spoofing)
 type LocationMovementIsReasonableSpec struct {
-	PreviousLocation *Location
+	PreviousLocation *driver.Location
 	MaxSpeedKmh      float64
 }
 
-func NewLocationMovementIsReasonableSpec(prevLocation *Location, maxSpeedKmh float64) *LocationMovementIsReasonableSpec {
+func NewLocationMovementIsReasonableSpec(prevLocation *driver.Location, maxSpeedKmh float64) *LocationMovementIsReasonableSpec {
 	return &LocationMovementIsReasonableSpec{
 		PreviousLocation: prevLocation,
 		MaxSpeedKmh:      maxSpeedKmh,
 	}
 }
 
-func (s *LocationMovementIsReasonableSpec) IsSatisfiedBy(update LocationUpdate) bool {
+func (s *LocationMovementIsReasonableSpec) IsSatisfiedBy(update driver.LocationUpdate) bool {
 	if s.PreviousLocation == nil {
 		return true
 	}
@@ -183,7 +182,8 @@ func (s *LocationMovementIsReasonableSpec) IsSatisfiedBy(update LocationUpdate) 
 		update.Location.Latitude, update.Location.Longitude,
 	)
 
-	timeDiff := float64(update.Location.Timestamp - s.PreviousLocation.Timestamp)
+	timeDiff := update.Location.UpdatedAt.Sub(s.PreviousLocation.UpdatedAt).Seconds()
+
 	if timeDiff <= 0 {
 		return false
 	}
