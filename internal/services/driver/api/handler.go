@@ -1,4 +1,4 @@
-package driver
+package api
 
 import (
 	"encoding/json"
@@ -6,17 +6,18 @@ import (
 	"net/http"
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/internal/services/driver"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/server"
 )
 
 type handler struct {
-	service   *DriverService
+	service   *driver.DriverService
 	auth      *auth.AuthService
 	wsManager *server.Manager
 }
 
-func newHandler(service *DriverService, authService *auth.AuthService, wsManager *server.Manager) *handler {
+func newHandler(service *driver.DriverService, authService *auth.AuthService, wsManager *server.Manager) *handler {
 	return &handler{
 		service:   service,
 		auth:      authService,
@@ -74,6 +75,11 @@ func (h handler) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) online(w http.ResponseWriter, r *http.Request) {
+	// claims, err := middleware.GetClaimsFromContext(r.Context())
+	// if err != nil {
+	// 	http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+	// 	return
+	// }
 
 }
 

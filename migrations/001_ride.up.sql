@@ -22,12 +22,12 @@ values ('ACTIVE'), -- Active user
 
 -- Main users table
 create table users (
-    id uuid primary key default gen_random_uuid(),
+    id uuid primary key default gen_random_uuid (),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     email varchar(100) unique not null,
-    role text references "roles"(value) not null,
-    status text references "user_status"(value) not null default 'ACTIVE',
+    role text references "roles" (value) not null,
+    status text references "user_status" (value) not null default 'ACTIVE',
     password_hash text not null,
     salt text not null,
     attrs jsonb default '{}'::jsonb

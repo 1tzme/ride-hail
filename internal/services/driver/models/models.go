@@ -1,4 +1,4 @@
-package driver
+package models
 
 import (
 	"time"
@@ -10,13 +10,13 @@ import (
 type Driver struct {
 	ID            uuid.UUID
 	Status        core.DriverStatus
-	VehicleType   string            
+	VehicleType   string
 	IsVerified    bool
 	Rating        float64
 	TotalRides    int
-	CurrentRideID *uuid.UUID
-	Location      *Location
-	SessionID     *uuid.UUID
+	CurrentRideID uuid.UUID
+	Location      Location
+	SessionID     uuid.UUID
 }
 
 type Location struct {
@@ -41,18 +41,18 @@ type RideRequest struct {
 type LocationUpdate struct {
 	DriverID       uuid.UUID
 	Location       Location
-	LastUpdateTime time.Time 
+	LastUpdateTime time.Time
 	RideID         *uuid.UUID
 }
 
 type DriverSession struct {
-	ID             uuid.UUID
-	DriverID       uuid.UUID
-	StartedAt      time.Time
-	EndedAt        *time.Time
-	TotalRides     int
-	TotalEarnings  float64
-	DurationHours  float64
+	ID            uuid.UUID
+	DriverID      uuid.UUID
+	StartedAt     time.Time
+	EndedAt       *time.Time
+	TotalRides    int
+	TotalEarnings float64
+	DurationHours float64
 }
 
 type VehicleInfo struct {
@@ -63,24 +63,23 @@ type VehicleInfo struct {
 	Year  int
 }
 
-
 func (d *Driver) CanGoOnline() bool {
 	return d.IsVerified && d.Status == core.DriverStatusOffline
 }
 
 func (d *Driver) CanGoOffline() bool {
-	return d.Status == core.DriverStatusAvailable && d.CurrentRideID == nil
+	return d.Status == core.DriverStatusAvailable && d.CurrentRideID == uuid.Nil
 }
 
 func (d *Driver) CanAcceptRide() bool {
-	return d.Status == core.DriverStatusAvailable && 
-		   d.IsVerified && 
-		   d.CurrentRideID == nil &&
-		   d.Location != nil
+	return d.Status == core.DriverStatusAvailable &&
+		d.IsVerified &&
+		d.CurrentRideID == uuid.Nil &&
+		d.Location != (Location{})
 }
 
 func (d *Driver) IsLocationStale() bool {
-	if d.Location == nil {
+	if d.Location == (Location{}) {
 		return true
 	}
 	return time.Since(d.Location.UpdatedAt) > 5*time.Minute

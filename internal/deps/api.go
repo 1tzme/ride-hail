@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"ride-hail/internal/services/admin"
-	"ride-hail/internal/services/driver"
+	driver "ride-hail/internal/services/driver/api"
 	"ride-hail/internal/services/ride"
 	"ride-hail/internal/shared/config"
 )

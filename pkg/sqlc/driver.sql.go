@@ -7,7 +7,6 @@ package sqlc
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"ride-hail/pkg/uuid"
@@ -15,7 +14,7 @@ import (
 
 const createCoordinateForDriver = `-- name: CreateCoordinateForDriver :one
 INSERT INTO coordinates (
-  entity_id, entity_type, address, 
+  entity_id, entity_type, address,
   latitude, longitude, is_current
 ) VALUES ($1, 'driver', $2, $3, $4, true)
 RETURNING id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, fare_amount, distance_km, duration_minutes, is_current
@@ -75,7 +74,7 @@ func (q *Queries) CreateDriverSession(ctx context.Context, driverID uuid.UUID) (
 
 const createLocationHistory = `-- name: CreateLocationHistory :exec
 INSERT INTO location_history (
-  driver_id, latitude, longitude, 
+  driver_id, latitude, longitude,
   accuracy_meters, speed_kmh, heading_degrees,
   ride_id, recorded_at
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
@@ -141,8 +140,8 @@ SELECT d.id, d.vehicle_type, d.rating, d.status, u.email,
        ) / 1000 as distance_km
 FROM drivers d
 JOIN users u ON d.id = u.id
-JOIN coordinates c ON c.entity_id = d.id 
-  AND c.entity_type = 'driver' 
+JOIN coordinates c ON c.entity_id = d.id
+  AND c.entity_type = 'driver'
   AND c.is_current = true
 WHERE d.status = 'AVAILABLE'
   AND d.vehicle_type = $3
@@ -168,7 +167,7 @@ type FindNearbyDriversRow struct {
 	ID           uuid.UUID
 	VehicleType  *string
 	Rating       pgtype.Numeric
-	Status       *string
+	Status       string
 	Email        string
 	VehicleAttrs any
 	Latitude     pgtype.Numeric
@@ -229,48 +228,6 @@ func (q *Queries) GetCurrentDriverSession(ctx context.Context, driverID uuid.UUI
 		&i.EndedAt,
 		&i.TotalRides,
 		&i.TotalEarnings,
-	)
-	return i, err
-}
-
-const getDriverByID = `-- name: GetDriverByID :one
-SELECT d.id, d.created_at, d.updated_at, d.license_number, d.vehicle_type, d.vehicle_attrs, d.rating, d.total_rides, d.total_earnings, d.status, d.is_verified, u.email 
-FROM drivers d
-JOIN users u ON d.id = u.id
-WHERE d.id = $1
-`
-
-type GetDriverByIDRow struct {
-	ID            uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	LicenseNumber string
-	VehicleType   *string
-	VehicleAttrs  any
-	Rating        pgtype.Numeric
-	TotalRides    pgtype.Int4
-	TotalEarnings pgtype.Numeric
-	Status        *string
-	IsVerified    pgtype.Bool
-	Email         string
-}
-
-func (q *Queries) GetDriverByID(ctx context.Context, id uuid.UUID) (GetDriverByIDRow, error) {
-	row := q.db.QueryRow(ctx, getDriverByID, id)
-	var i GetDriverByIDRow
-	err := row.Scan(
-		&i.ID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.LicenseNumber,
-		&i.VehicleType,
-		&i.VehicleAttrs,
-		&i.Rating,
-		&i.TotalRides,
-		&i.TotalEarnings,
-		&i.Status,
-		&i.IsVerified,
-		&i.Email,
 	)
 	return i, err
 }
@@ -342,13 +299,13 @@ func (q *Queries) UpdateDriverStats(ctx context.Context, arg UpdateDriverStatsPa
 }
 
 const updateDriverStatus = `-- name: UpdateDriverStatus :exec
-UPDATE drivers 
+UPDATE drivers
 SET status = $1, updated_at = NOW()
 WHERE id = $2
 `
 
 type UpdateDriverStatusParams struct {
-	Status *string
+	Status string
 	ID     uuid.UUID
 }
 
@@ -402,8 +359,8 @@ func (q *Queries) UpdateRideCompleted(ctx context.Context, arg UpdateRideComplet
 
 const updateRideMatched = `-- name: UpdateRideMatched :exec
 UPDATE rides
-SET status = 'MATCHED', 
-    driver_id = $1, 
+SET status = 'MATCHED',
+    driver_id = $1,
     matched_at = NOW(),
     updated_at = NOW()
 WHERE id = $2

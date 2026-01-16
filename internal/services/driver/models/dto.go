@@ -1,11 +1,13 @@
-package driver
+package models
 
 import (
 	"errors"
+	"ride-hail/pkg/uuid"
 	"time"
 )
 
 type OnlineRequest struct {
+	DriverID  uuid.UUID
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
 }
@@ -15,17 +17,19 @@ func (r *OnlineRequest) Validate() error {
 		return errors.New("invalid latitude: must be between -90 and 90")
 	}
 	if r.Longitude < -180 || r.Longitude > 180 {
-		return errors.New("invalid longitude: must be between -180 and 180")
+		return errors.New("invalid longitude: must be betwee -180 and 180")
 	}
 	return nil
 }
 
 type LocationUpdateRequest struct {
-	Latitude       float64 `json:"latitude"`
-	Longitude      float64 `json:"longitude"`
-	AccuracyMeters float64 `json:"accuracy_meters"`
-	SpeedKmh       float64 `json:"speed_kmh"`
-	HeadingDegrees float64 `json:"heading_degrees"`
+	DriverID       uuid.UUID  `json:"-"`
+	RideID         *uuid.UUID `json:"ride_id,omitempty"`
+	Latitude       float64    `json:"latitude"`
+	Longitude      float64    `json:"longitude"`
+	AccuracyMeters float64    `json:"accuracy_meters"`
+	SpeedKmh       float64    `json:"speed_kmh"`
+	HeadingDegrees float64    `json:"heading_degrees"`
 }
 
 func (r *LocationUpdateRequest) Validate() error {

@@ -1,11 +1,5 @@
--- name: GetDriverByID :one
-SELECT d.*, u.email 
-FROM drivers d
-JOIN users u ON d.id = u.id
-WHERE d.id = $1;
-
 -- name: UpdateDriverStatus :exec
-UPDATE drivers 
+UPDATE drivers
 SET status = $1, updated_at = NOW()
 WHERE id = $2;
 
@@ -28,7 +22,7 @@ LIMIT 1;
 
 -- name: CreateCoordinateForDriver :one
 INSERT INTO coordinates (
-  entity_id, entity_type, address, 
+  entity_id, entity_type, address,
   latitude, longitude, is_current
 ) VALUES ($1, 'driver', $2, $3, $4, true)
 RETURNING *;
@@ -45,7 +39,7 @@ LIMIT 1;
 
 -- name: CreateLocationHistory :exec
 INSERT INTO location_history (
-  driver_id, latitude, longitude, 
+  driver_id, latitude, longitude,
   accuracy_meters, speed_kmh, heading_degrees,
   ride_id, recorded_at
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW());
@@ -60,8 +54,8 @@ SELECT d.id, d.vehicle_type, d.rating, d.status, u.email,
        ) / 1000 as distance_km
 FROM drivers d
 JOIN users u ON d.id = u.id
-JOIN coordinates c ON c.entity_id = d.id 
-  AND c.entity_type = 'driver' 
+JOIN coordinates c ON c.entity_id = d.id
+  AND c.entity_type = 'driver'
   AND c.is_current = true
 WHERE d.status = 'AVAILABLE'
   AND d.vehicle_type = $3
@@ -87,8 +81,8 @@ WHERE id = $2;
 
 -- name: UpdateRideMatched :exec
 UPDATE rides
-SET status = 'MATCHED', 
-    driver_id = $1, 
+SET status = 'MATCHED',
+    driver_id = $1,
     matched_at = NOW(),
     updated_at = NOW()
 WHERE id = $2;

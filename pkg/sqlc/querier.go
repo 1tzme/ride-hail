@@ -32,7 +32,6 @@ type Querier interface {
 	GetBusyDriversCount(ctx context.Context) (int64, error)
 	GetCancellationRate(ctx context.Context) (interface{}, error)
 	GetCurrentDriverSession(ctx context.Context, driverID uuid.UUID) (DriverSession, error)
-	GetDriverByID(ctx context.Context, id uuid.UUID) (GetDriverByIDRow, error)
 	GetDriverCurrentLocation(ctx context.Context, entityID uuid.UUID) (Coordinate, error)
 	GetDriverDistributionByVehicleType(ctx context.Context) ([]GetDriverDistributionByVehicleTypeRow, error)
 	GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error)
