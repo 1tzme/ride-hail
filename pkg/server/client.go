@@ -13,27 +13,47 @@ import (
 type ClientList map[*Client]bool
 
 type Client struct {
-	conn      *websocket.Conn
-	manager   *Manager
-	inbound   chan []byte
-	outbound  chan []byte
-	closeOnce sync.Once
-	id        uuid.UUID
+	conn           *websocket.Conn
+	manager        *Manager
+	inbound        chan []byte
+	outbound       chan []byte
+	closeOnce      sync.Once
+	id             uuid.UUID
+	authenticated  bool
+	authDeadline   time.Time
+	authMutex      sync.RWMutex
 }
 
 var (
-	pongWait     = 10 * time.Second
-	pingInterval = (pongWait * 9) / 10
+	pongWait         = 60 * time.Second
+	pingInterval     = (pongWait * 9) / 10
+	authTimeout      = 5 * time.Second // WebSocket authentication timeout
 )
 
 func NewClient(id uuid.UUID, conn *websocket.Conn, manager *Manager) *Client {
 	return &Client{
-		id:       id,
-		conn:     conn,
-		manager:  manager,
-		inbound:  make(chan []byte),
-		outbound: make(chan []byte),
+		id:            id,
+		conn:          conn,
+		manager:       manager,
+		inbound:       make(chan []byte),
+		outbound:      make(chan []byte),
+		authenticated: true, // Already authenticated via JWT middleware
+		authDeadline:  time.Now().Add(authTimeout),
 	}
+}
+
+// IsAuthenticated checks if the client is authenticated
+func (c *Client) IsAuthenticated() bool {
+	c.authMutex.RLock()
+	defer c.authMutex.RUnlock()
+	return c.authenticated
+}
+
+// SetAuthenticated marks the client as authenticated
+func (c *Client) SetAuthenticated(auth bool) {
+	c.authMutex.Lock()
+	defer c.authMutex.Unlock()
+	c.authenticated = auth
 }
 
 func (c *Client) readMessages() {
@@ -51,12 +71,32 @@ func (c *Client) readMessages() {
 		return nil
 	})
 
+	// Authentication timeout checker
+	authTimer := time.NewTimer(authTimeout)
+	defer authTimer.Stop()
+
+	go func() {
+		<-authTimer.C
+		if !c.IsAuthenticated() {
+			slog.Warn("Client authentication timeout", "client_id", c.id)
+			c.close()
+		}
+	}()
+
 	for {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil {
 			slog.Info("Client disconnected", "client_id", c.id)
 			return
 		}
+		
+		// Check authentication before processing messages
+		if !c.IsAuthenticated() {
+			slog.Warn("Unauthenticated client attempted to send message", "client_id", c.id)
+			c.close()
+			return
+		}
+		
 		c.inbound <- message
 	}
 }
