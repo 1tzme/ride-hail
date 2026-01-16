@@ -61,9 +61,7 @@ func WithDriverService(infra *InfraDeps) appOption {
 			return fmt.Errorf("missing dependencies for DriverService")
 		}
 		queries := sqlc.New(infra.Pool)
-		driverPublisher := mq.NewDriverEventPublisher(infra.RabbitMQ)
-		locationPublisher := mq.NewLocationEventPublisher(infra.RabbitMQ)
-		deps.DriverService = driver.NewDriverService(infra.Pool, queries, infra.RabbitMQ, driverPublisher, locationPublisher)
+		deps.DriverService = driver.NewDriverService(infra.Pool, queries, infra.RabbitMQ)
 		return nil
 	}
 }

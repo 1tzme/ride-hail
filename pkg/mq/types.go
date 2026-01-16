@@ -103,3 +103,13 @@ type RideCancelledMessage struct {
 	Reason          string    `json:"reason"`
 	CancellationFee float64   `json:"cancellation_fee,omitempty"`
 }
+
+type LocationCoordinates struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+type DriverInfo struct {
+	Name         string  `json:"name"`
+	Rating       float64 `json:"rating"`
+}
