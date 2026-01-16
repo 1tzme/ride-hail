@@ -26,6 +26,15 @@ type Coordinate struct {
 	IsCurrent       pgtype.Bool
 }
 
+type DriverSession struct {
+	ID            uuid.UUID
+	DriverID      uuid.UUID
+	StartedAt     time.Time
+	EndedAt       *time.Time
+	TotalRides    pgtype.Int4
+	TotalEarnings pgtype.Numeric
+}
+
 type Ride struct {
 	ID                      uuid.UUID
 	CreatedAt               time.Time
