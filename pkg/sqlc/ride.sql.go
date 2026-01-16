@@ -23,7 +23,7 @@ set
 where id = $1
   and status != 'COMPLETED'
   and status != 'CANCELLED'
-returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
+returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
 `
 
 type CancelRideParams struct {
@@ -43,6 +43,8 @@ func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) (Ride, e
 		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedDistanceKm,
+		&i.EstimatedDurationMinutes,
 		&i.Priority,
 		&i.RequestedAt,
 		&i.MatchedAt,
@@ -66,25 +68,19 @@ insert into coordinates (
     address,
     latitude,
     longitude,
-    distance_km,
-    duration_minutes,
-    fare_amount,
     is_current
 ) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, false
+    $1, $2, $3, $4, $5, false
 )
-returning id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, fare_amount, distance_km, duration_minutes, is_current
+returning id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, is_current
 `
 
 type CreateCoordinateParams struct {
-	EntityID        uuid.UUID
-	EntityType      string
-	Address         string
-	Latitude        pgtype.Numeric
-	Longitude       pgtype.Numeric
-	DistanceKm      pgtype.Numeric
-	DurationMinutes pgtype.Int4
-	FareAmount      pgtype.Numeric
+	EntityID   uuid.UUID
+	EntityType string
+	Address    string
+	Latitude   pgtype.Numeric
+	Longitude  pgtype.Numeric
 }
 
 func (q *Queries) CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error) {
@@ -94,9 +90,6 @@ func (q *Queries) CreateCoordinate(ctx context.Context, arg CreateCoordinatePara
 		arg.Address,
 		arg.Latitude,
 		arg.Longitude,
-		arg.DistanceKm,
-		arg.DurationMinutes,
-		arg.FareAmount,
 	)
 	var i Coordinate
 	err := row.Scan(
@@ -108,9 +101,6 @@ func (q *Queries) CreateCoordinate(ctx context.Context, arg CreateCoordinatePara
 		&i.Address,
 		&i.Latitude,
 		&i.Longitude,
-		&i.FareAmount,
-		&i.DistanceKm,
-		&i.DurationMinutes,
 		&i.IsCurrent,
 	)
 	return i, err
@@ -124,7 +114,9 @@ insert into rides (
     status,
     estimated_fare,
     pickup_coordinate_id,
-    destination_coordinate_id
+    destination_coordinate_id,
+    estimated_distance_km,
+    estimated_duration_minutes
 ) values (
     $1,
     $2,
@@ -132,18 +124,22 @@ insert into rides (
     'REQUESTED',
     $4,
     $5,
-    $6
+    $6,
+    $7,
+    $8
 )
-returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
+returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
 `
 
 type CreateRideParams struct {
-	RideNumber              string
-	PassengerID             uuid.UUID
-	VehicleType             *string
-	EstimatedFare           pgtype.Numeric
-	PickupCoordinateID      uuid.UUID
-	DestinationCoordinateID uuid.UUID
+	RideNumber               string
+	PassengerID              uuid.UUID
+	VehicleType              *string
+	EstimatedFare            pgtype.Numeric
+	PickupCoordinateID       uuid.UUID
+	DestinationCoordinateID  uuid.UUID
+	EstimatedDistanceKm      pgtype.Numeric
+	EstimatedDurationMinutes pgtype.Int4
 }
 
 func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error) {
@@ -154,6 +150,8 @@ func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (Ride, e
 		arg.EstimatedFare,
 		arg.PickupCoordinateID,
 		arg.DestinationCoordinateID,
+		arg.EstimatedDistanceKm,
+		arg.EstimatedDurationMinutes,
 	)
 	var i Ride
 	err := row.Scan(
@@ -165,6 +163,8 @@ func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (Ride, e
 		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedDistanceKm,
+		&i.EstimatedDurationMinutes,
 		&i.Priority,
 		&i.RequestedAt,
 		&i.MatchedAt,
@@ -203,7 +203,7 @@ func (q *Queries) CreateRideEvent(ctx context.Context, arg CreateRideEventParams
 }
 
 const getRideByID = `-- name: GetRideByID :one
-select id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id from rides
+select id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id from rides
 where id = $1
 limit 1
 `
@@ -220,6 +220,8 @@ func (q *Queries) GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error) {
 		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedDistanceKm,
+		&i.EstimatedDurationMinutes,
 		&i.Priority,
 		&i.RequestedAt,
 		&i.MatchedAt,

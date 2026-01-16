@@ -92,9 +92,7 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		Address:         req.PickupAddress,
 		Latitude:        sqlc.NumericFromFloat(req.PickupLat),
 		Longitude:       sqlc.NumericFromFloat(req.PickupLng),
-		DistanceKm:      sqlc.NumericFromFloat(distanceKm),
-		DurationMinutes: sqlc.Int4FromInt32(int32(durationMin)),
-		FareAmount:      sqlc.NumericFromFloat(fare),
+
 	})
 	if err != nil {
 		return CreateRideResponse{}, err
@@ -118,6 +116,8 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		EstimatedFare:           sqlc.NumericFromFloat(fare),
 		PickupCoordinateID:      pickup.ID,
 		DestinationCoordinateID: destination.ID,
+		EstimatedDistanceKm:      sqlc.NumericFromFloat(distanceKm),
+		EstimatedDurationMinutes: sqlc.Int4FromInt32(int32(durationMin)),
 	})
 	if err != nil {
 		return CreateRideResponse{}, err

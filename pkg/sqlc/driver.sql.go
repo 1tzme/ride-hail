@@ -17,7 +17,7 @@ INSERT INTO coordinates (
   entity_id, entity_type, address,
   latitude, longitude, is_current
 ) VALUES ($1, 'driver', $2, $3, $4, true)
-RETURNING id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, fare_amount, distance_km, duration_minutes, is_current
+RETURNING id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, is_current
 `
 
 type CreateCoordinateForDriverParams struct {
@@ -44,9 +44,6 @@ func (q *Queries) CreateCoordinateForDriver(ctx context.Context, arg CreateCoord
 		&i.Address,
 		&i.Latitude,
 		&i.Longitude,
-		&i.FareAmount,
-		&i.DistanceKm,
-		&i.DurationMinutes,
 		&i.IsCurrent,
 	)
 	return i, err
@@ -233,7 +230,7 @@ func (q *Queries) GetCurrentDriverSession(ctx context.Context, driverID uuid.UUI
 }
 
 const getDriverCurrentLocation = `-- name: GetDriverCurrentLocation :one
-SELECT id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, fare_amount, distance_km, duration_minutes, is_current FROM coordinates
+SELECT id, created_at, updated_at, entity_id, entity_type, address, latitude, longitude, is_current FROM coordinates
 WHERE entity_id = $1 AND entity_type = 'driver' AND is_current = true
 LIMIT 1
 `
@@ -250,9 +247,6 @@ func (q *Queries) GetDriverCurrentLocation(ctx context.Context, entityID uuid.UU
 		&i.Address,
 		&i.Latitude,
 		&i.Longitude,
-		&i.FareAmount,
-		&i.DistanceKm,
-		&i.DurationMinutes,
 		&i.IsCurrent,
 	)
 	return i, err
@@ -321,7 +315,7 @@ SET status = 'COMPLETED',
     final_fare = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
+RETURNING id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
 `
 
 type UpdateRideCompletedParams struct {
@@ -341,6 +335,8 @@ func (q *Queries) UpdateRideCompleted(ctx context.Context, arg UpdateRideComplet
 		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedDistanceKm,
+		&i.EstimatedDurationMinutes,
 		&i.Priority,
 		&i.RequestedAt,
 		&i.MatchedAt,

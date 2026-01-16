@@ -6,7 +6,9 @@ insert into rides (
     status,
     estimated_fare,
     pickup_coordinate_id,
-    destination_coordinate_id
+    destination_coordinate_id,
+    estimated_distance_km,
+    estimated_duration_minutes
 ) values (
     $1,
     $2,
@@ -14,7 +16,9 @@ insert into rides (
     'REQUESTED',
     $4,
     $5,
-    $6
+    $6,
+    $7,
+    $8
 )
 returning *;
 
@@ -25,12 +29,9 @@ insert into coordinates (
     address,
     latitude,
     longitude,
-    distance_km,
-    duration_minutes,
-    fare_amount,
     is_current
 ) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, false
+    $1, $2, $3, $4, $5, false
 )
 returning *;
 

@@ -2,19 +2,16 @@ package driver
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"ride-hail/internal/services/driver/models"
 	"ride-hail/internal/services/driver/specification"
 	"ride-hail/internal/shared/core"
-	appErrors "ride-hail/internal/shared/errors"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -96,21 +93,9 @@ func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) error {
 }
 
 func (s *DriverService) Location(ctx context.Context, args models.LocationUpdateRequest) error {
-	if s.spec != nil {
-		if err := s.spec.UpdateLocation(ctx, args); err != nil {
-			return err
-		}
-	}
-
-	current, err := s.queries.GetDriverCurrentLocation(ctx, args.DriverID)
-	if err == nil {
-		if time.Since(current.UpdatedAt) < locationRateLimit {
-			return appErrors.NewConflictError("location updates are too frequent")
-		}
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	if err := s.spec.UpdateLocation(ctx, args); err != nil {
 		return err
 	}
-
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -122,38 +107,15 @@ func (s *DriverService) Location(ctx context.Context, args models.LocationUpdate
 			tx.Commit(ctx)
 		}
 	}()
-
 	qtx := s.queries.WithTx(tx)
-
-	if err = qtx.MarkDriverCoordinatesAsOld(ctx, args.DriverID); err != nil {
-		return err
-	}
-
-	_, err = qtx.CreateCoordinateForDriver(ctx, sqlc.CreateCoordinateForDriverParams{
-		EntityID:  args.DriverID,
-		Address:   "",
-		Latitude:  sqlc.NumericFromFloat(args.Latitude),
-		Longitude: sqlc.NumericFromFloat(args.Longitude),
-	})
+	err = moveLocationToHistory(ctx, qtx, args)
 	if err != nil {
 		return err
 	}
-
-	if args.RideID != nil {
-		err = qtx.CreateLocationHistory(ctx, sqlc.CreateLocationHistoryParams{
-			DriverID:       args.DriverID,
-			Latitude:       sqlc.NumericFromFloat(args.Latitude),
-			Longitude:      sqlc.NumericFromFloat(args.Longitude),
-			AccuracyMeters: sqlc.NumericFromFloat(args.AccuracyMeters),
-			SpeedKmh:       sqlc.NumericFromFloat(args.SpeedKmh),
-			HeadingDegrees: sqlc.NumericFromFloat(args.HeadingDegrees),
-			RideID:         *args.RideID,
-		})
-		if err != nil {
-			return err
-		}
+	err = createCoordinatesRecord(ctx, qtx, args)
+	if err != nil {
+		return err
 	}
-
 	return nil
 }
 
