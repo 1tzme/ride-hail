@@ -37,3 +37,29 @@ func GetClaimsFromContext(ctx context.Context) (auth.JWTClaims, error) {
 	}
 	return claims, nil
 }
+
+// RequireRole checks if the authenticated user has the required role.
+// Returns an error if the role doesn't match.
+func RequireRole(ctx context.Context, requiredRole string) error {
+	role, err := GetUserRoleFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	if role != requiredRole {
+		return fmt.Errorf("forbidden: requires %s role", requiredRole)
+	}
+	return nil
+}
+
+// RequireOwnership checks if the authenticated user ID matches the provided ID.
+// Returns an error if they don't match.
+func RequireOwnership(ctx context.Context, resourceOwnerID uuid.UUID) error {
+	userID, err := GetUserIDFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	if userID != resourceOwnerID {
+		return fmt.Errorf("forbidden: you can only access your own resources")
+	}
+	return nil
+}

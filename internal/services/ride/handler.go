@@ -27,6 +27,12 @@ func newHandler(service *RideService, manager *server.Manager, auth *auth.AuthSe
 }
 
 func (h handler) create(w http.ResponseWriter, r *http.Request) {
+	// Verify user has PASSENGER role
+	if err := middleware.RequireRole(r.Context(), core.UserRolePassenger.String()); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+
 	var inputCreateRide CreateRideRequest
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -46,7 +52,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set passenger ID from authenticated user
+	// Set passenger ID from authenticated user (ensures user can only create rides for themselves)
 	inputCreateRide.PassengerID = passengerID
 
 	if err := inputCreateRide.Validate(); err != nil {
@@ -68,6 +74,12 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
+	// Verify user has PASSENGER role
+	if err := middleware.RequireRole(r.Context(), core.UserRolePassenger.String()); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+
 	// Extract ride ID from URL path
 	rideIDStr := r.PathValue("id")
 	if rideIDStr == "" {
@@ -140,6 +152,31 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
+	// Verify user has PASSENGER role
+	if err := middleware.RequireRole(r.Context(), core.UserRolePassenger.String()); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+
+	// Extract passenger ID from URL path
+	passengerIDStr := r.PathValue("id")
+	if passengerIDStr == "" {
+		http.Error(w, "passenger ID is required", http.StatusBadRequest)
+		return
+	}
+
+	passengerID, err := uuid.FromString(passengerIDStr)
+	if err != nil {
+		http.Error(w, "invalid passenger ID format", http.StatusBadRequest)
+		return
+	}
+
+	// Verify the authenticated user is the passenger
+	if err := middleware.RequireOwnership(r.Context(), passengerID); err != nil {
+		http.Error(w, "forbidden: you can only access your own WebSocket connection", http.StatusForbidden)
+		return
+	}
+
 	h.manager.ServeWS(w, r)
 }
 

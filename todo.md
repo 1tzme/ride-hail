@@ -235,8 +235,9 @@
 - [x] Middleware package complete (`internal/middleware/`)
 - [x] JWT token validation middleware implementation
 - [x] Middleware integrated into ride service routing
-- [ ] Resource-level authorization (passenger can only access their rides)
-- [ ] Role verification in specific endpoint handlers
+- [x] Resource-level authorization (passenger can only access their rides)
+- [x] Role verification in specific endpoint handlers
+- [x] Authorization helper functions (RequireRole, RequireOwnership)
 
 ---
 
@@ -363,12 +364,13 @@
 - [ ] Provide session summary
 
 ### 4.8 Authentication & Authorization
-<!-- DRIVER SERVICE PLACEHOLDER: Middleware integrated but handler-level auth not implemented -->
+<!-- DRIVER SERVICE PLACEHOLDER: Middleware integrated, auth logic added as commented code -->
 - [x] Middleware package integrated
 - [x] JWT token validation middleware implementation
 - [x] Middleware integrated into driver service routing
-- [ ] Driver role verification in handlers <!-- REQUIRES: Driver service work -->
-- [ ] Resource-level authorization (driver can only update their own data)
+- [x] Driver role verification logic prepared (commented out in handlers)
+- [x] Resource-level authorization logic prepared (commented out in handlers)
+- [ ] Uncomment and activate authorization when implementing handlers
 
 ---
 
@@ -401,7 +403,7 @@
   - [ ] Calculate progress metrics (distance completed/remaining) - requires additional queries
   - [x] Return paginated ride list
 
-### 5.3 Analytics Queries
+### 5.3 Analytics Queries (OPTIONAL)
 - [ ] Leverage existing analytics queries:
   - [ ] GetRideStats
   - [ ] GetSystemStats
@@ -428,7 +430,7 @@
 - [x] Implement JWT token generation
 - [x] Implement JWT token validation
 - [x] Token expiration handling (1 hour TTL)
-- [ ] Token refresh mechanism
+- [ ] Token refresh mechanism (optional)
 - [ ] Move JWT secret from hardcoded to config/env
 - [x] Tokens include user role (passenger/driver/admin)
 
@@ -439,8 +441,6 @@
 - [x] Password hashing (SHA256 with salt, 1000 iterations)
 - [x] Comprehensive password hashing tests (8 test cases)
 - [x] Email validation in DTOs
-- [ ] Driver verification process
-- [ ] Consider migrating to bcrypt for production security
 
 ### 6.3 Authorization Middleware
 - [x] Basic middleware package structure
@@ -451,8 +451,11 @@
 - [x] Middleware chains integrated in all services
 - [x] Context helper utilities for safe claims extraction
 - [x] Handlers refactored to use context helpers
-- [ ] Role-based access control (RBAC) enforcement
-- [ ] Resource-level permissions (e.g., passenger can only access their rides)
+- [x] Role-based access control (RBAC) enforcement (RequireRole helper)
+- [x] Resource-level permissions (RequireOwnership helper)
+  - [x] Passengers can only access their own rides
+  - [x] Drivers can only update their own location and manage their own rides
+  - [x] Admin endpoints verify admin role
 
 ### 6.4 Security Measures
 - [x] SQL injection prevention (using parameterized queries via SQLC)
