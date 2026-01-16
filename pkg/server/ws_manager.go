@@ -23,7 +23,7 @@ var (
 type Manager struct {
 	ctx          context.Context
 	clients      map[uuid.UUID]*Client
-	read         chan []byte
+	read         chan RequestWs
 	write        chan ResponseWs
 	cancel       context.CancelFunc
 	wg           sync.WaitGroup
@@ -36,7 +36,7 @@ func NewManager() *Manager {
 	return &Manager{
 		clients: make(map[uuid.UUID]*Client),
 		wg:      sync.WaitGroup{},
-		read:    make(chan []byte),
+		read:    make(chan RequestWs),
 		write:   make(chan ResponseWs),
 		ctx:     ctx,
 		cancel:  cancel,
@@ -86,7 +86,10 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer m.wg.Done()
 		for message := range client.inbound {
-			m.read <- message
+			m.read <- RequestWs{
+				Payload:    message,
+				ProducerID: client.id,
+			}
 		}
 	}()
 }
@@ -94,6 +97,11 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 type ResponseWs struct {
 	Payload    []byte
 	ConsumerID uuid.UUID
+}
+
+type RequestWs struct {
+	Payload    []byte
+	ProducerID uuid.UUID
 }
 
 func (m *Manager) StartWrite(ctx context.Context) {
@@ -133,7 +141,7 @@ func (m *Manager) StartWrite(ctx context.Context) {
 	}()
 }
 
-func (m *Manager) ReadChannel() <-chan []byte {
+func (m *Manager) ReadChannel() <-chan RequestWs {
 	return m.read
 }
 

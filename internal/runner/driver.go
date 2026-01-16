@@ -9,6 +9,7 @@ import (
 	"ride-hail/internal/deps"
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/group"
+	"ride-hail/pkg/mq"
 	"syscall"
 	"time"
 )
@@ -44,12 +45,61 @@ func DriverRun(ctx context.Context, config config.Config) error {
 
 	g, gCtx := group.WithContext(ctx)
 
+	wsManager := api.DriverApi.GetWebsocketManager()
+	wsManager.StartWrite(ctx)
+
+	matchConsumer := mq.NewConsumer(infra.RabbitMQ, mq.ConsumerConfig{
+		Queue:       "driver_matching",
+		ConsumerTag: "driver_matching_consumer",
+		Handler: func(ctx context.Context, message mq.Message) error {
+			return app.DriverService.HandleRideMatchMessage(ctx, message, wsManager)
+		},
+		PrefetchCount: 10,
+		MaxRetries:    3,
+		Workers:       5,
+	})
+
+	statusConsumer := mq.NewConsumer(infra.RabbitMQ, mq.ConsumerConfig{
+		Queue:       "ride_status",
+		ConsumerTag: "driver_ride_status_consumer",
+		Handler: func(ctx context.Context, message mq.Message) error {
+			return app.DriverService.HandleRideStatusMessage(ctx, message)
+		},
+		PrefetchCount: 10,
+		MaxRetries:    3,
+		Workers:       3,
+	})
+
 	g.Go(func() error {
 		if err := api.DriverApi.Start(); err != nil && err != http.ErrServerClosed {
 			slog.Error("Driver API server error", slog.String("error", err.Error()))
 			return err
 		}
 		return nil
+	})
+
+	g.Go(func() error {
+		if err := matchConsumer.Start(gCtx); err != nil {
+			return err
+		}
+		<-gCtx.Done()
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return matchConsumer.Stop(stopCtx)
+	})
+
+	g.Go(func() error {
+		if err := statusConsumer.Start(gCtx); err != nil {
+			return err
+		}
+		<-gCtx.Done()
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return statusConsumer.Stop(stopCtx)
+	})
+
+	g.Go(func() error {
+		return app.DriverService.StartWebsocketListener(gCtx, wsManager)
 	})
 
 	g.Go(func() error {
