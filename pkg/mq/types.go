@@ -41,24 +41,6 @@ type DriverResponseMessage struct {
 	Accepted                bool                 `json:"accepted"`
 }
 
-type LocationCoordinates struct {
-	Latitude  float64 `json:"lat"`
-	Longitude float64 `json:"lng"`
-	Address   string  `json:"address,omitempty"`
-}
-
-type DriverInfo struct {
-	Name    string       `json:"name"`
-	Rating  float64      `json:"rating"`
-	Vehicle *VehicleInfo `json:"vehicle"`
-}
-
-type VehicleInfo struct {
-	Make  string `json:"make"`
-	Model string `json:"model"`
-	Color string `json:"color"`
-	Plate string `json:"plate"`
-}
 
 type DriverStatusMessage struct {
 	UpdatedAt time.Time              `json:"updated_at"`

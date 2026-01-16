@@ -12,6 +12,7 @@ import (
 	"ride-hail/internal/deps"
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/group"
+	"ride-hail/pkg/mq"
 )
 
 func DriverRun(ctx context.Context, config config.Config) error {

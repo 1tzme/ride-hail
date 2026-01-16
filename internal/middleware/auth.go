@@ -8,7 +8,6 @@ import (
 
 	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/core"
-	"strings"
 )
 
 type contextKey string
@@ -46,7 +45,6 @@ func AuthMiddleware(authService auth.AuthService, role core.UserRole) Middleware
 					http.Error(w, "Unauthorized", http.StatusUnauthorized)
 					return
 				}
-
 
 				slog.Error("Auth middleware error parsing token", slog.String("error", err.Error()))
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
