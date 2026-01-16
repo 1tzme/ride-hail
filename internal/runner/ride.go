@@ -17,7 +17,7 @@ import (
 // RideRun initializes and runs the Ride service.
 func RideRun(ctx context.Context, config config.Config) error {
 	infra, err := deps.NewInfraDeps(
-		deps.WithRabbit(ctx, config),
+		deps.WithPublisherConnection(ctx, config),
 		deps.WithPostgres(ctx, config),
 	)
 	if err != nil {

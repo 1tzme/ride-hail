@@ -2,72 +2,75 @@ package conc
 
 import (
 	"fmt"
-	"sync"
-	"sync/atomic"
 )
 
-var (
-	ErrInvalidPoolSize = fmt.Errorf("invalid pool size")
-	ErrPoolClosed      = fmt.Errorf("pool is closed")
-)
-
-type Pool[T any] struct {
-	numWorkers atomic.Int64
-	active     atomic.Int64
-	closed     atomic.Bool
-	wg         sync.WaitGroup
+type PoolHandler[T any, R any] interface {
+	Handle(
+		task T,
+		result chan<- R,
+	)
+}
+type Worker[T any, R any] interface {
+	Stat() string
+	ID() int
+	IncrementTasks()
+	Work(task T, result chan<- R)
+	Close() error
 }
 
-func NewWorkerPool[T any](numWorkers int64) *Pool[T] {
-	var p Pool[T]
-	p.numWorkers.Store(numWorkers)
-	p.active.Store(0)
-	p.closed.Store(false)
-	return &p
+type Pool[T any, R any] struct {
+	workers []Worker[T, R]
+	Name    string
+	pool    chan Worker[T, R]
 }
 
-func (p *Pool[T]) Resize(newSize int64) error {
-	if newSize < 1 {
-		return ErrInvalidPoolSize
+func NewWorkerPool[T any, R any](workers []Worker[T, R]) *Pool[T, R] {
+	return &Pool[T, R]{
+		workers: workers,
+		pool:    make(chan Worker[T, R], len(workers)),
 	}
+}
 
-	if newSize == p.numWorkers.Load() {
-		return fmt.Errorf("pool size is already %d", newSize)
+func (p *Pool[T, R]) Create() {
+	for _, worker := range p.workers {
+		p.pool <- worker
 	}
+}
 
-	if p.closed.Load() {
-		return ErrPoolClosed
+func (p *Pool[T, R]) Work(task T, result chan<- R) {
+	worker := <-p.pool
+	go func(w Worker[T, R], t T, result chan<- R) {
+		w.Work(t, result)
+		w.IncrementTasks()
+		p.pool <- w
+	}(worker, task, result)
+}
+
+func (p *Pool[T, R]) Wait() error {
+	for _, worker := range p.workers {
+		if err := worker.Close(); err != nil {
+			return err
+		}
 	}
-
-	p.numWorkers.Store(newSize)
-
-	fmt.Printf("Resized pool to %d workers\n", newSize)
 	return nil
 }
 
-func (p *Pool[T]) Work(task T, handler func(T)) {
-	for {
-		active := p.active.Load()
-		if active < p.numWorkers.Load() {
-			if p.active.CompareAndSwap(active, active+1) {
-				p.wg.Add(1)
-
-				go func() {
-					defer p.wg.Done()
-					defer p.active.Add(-1)
-					handler(task)
-				}()
-				return
-			}
-		}
+func (p *Pool[T, R]) PrintStats() {
+	report := fmt.Sprintf("------------------------------- Worker Pool: %s Stats -------------------------------\n", p.Name)
+	for _, w := range p.workers {
+		report += w.Stat() + "\n"
 	}
+	fmt.Println(report)
 }
 
-func (p *Pool[T]) Wait() {
-	p.wg.Wait()
-	p.closed.Store(true)
-}
+type HandlerFunc[T any, R any] func(
+	task T,
+	result chan<- R,
+)
 
-func (p *Pool[T]) ActiveCount() int64 {
-	return p.active.Load()
+func (f HandlerFunc[T, R]) Handle(
+	task T,
+	result chan<- R,
+) {
+	f(task, result)
 }

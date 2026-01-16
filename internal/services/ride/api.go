@@ -43,6 +43,7 @@ func (r *RideApi) Start() error {
 	mux.Handle("POST /login", middleware.LoggingMiddleware(r.handler.login))
 
 	mux.Handle("POST /rides", chain(r.handler.create))
+
 	mux.Handle("POST /rides/{id}/cancel", chain(r.handler.cancel))
 
 	mux.Handle("GET /ws/passengers/{id}", chain(r.handler.websocket))

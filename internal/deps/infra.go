@@ -13,8 +13,9 @@ import (
 )
 
 type InfraDeps struct {
-	Pool     *pgxpool.Pool
-	RabbitMQ *mq.Client
+	Pool               *pgxpool.Pool
+	Publisher          *mq.Publisher
+	ListenerConnection *amqp.Connection
 }
 
 type infraOption func(*InfraDeps) error
@@ -63,7 +64,7 @@ func WithPostgres(ctx context.Context, config config.Config) infraOption {
 	}
 }
 
-func WithRabbit(ctx context.Context, config config.Config) infraOption {
+func WithPublisherConnection(ctx context.Context, config config.Config) infraOption {
 	return func(deps *InfraDeps) error {
 		conn, err := amqp.DialConfig(
 
@@ -78,26 +79,47 @@ func WithRabbit(ctx context.Context, config config.Config) infraOption {
 		if err != nil {
 			return fmt.Errorf("rabbit connect: %w", err)
 		}
-
-		// Wrap connection in mq.Client
-		mqClient, err := mq.NewClient(conn)
+		deps.Publisher, err = mq.NewPublisherPool(conn)
 		if err != nil {
-			conn.Close()
-			return fmt.Errorf("failed to create mq client: %w", err)
+			return fmt.Errorf("create publisher pool: %w", err)
 		}
-		deps.RabbitMQ = mqClient
+		return nil
+	}
+}
+func WithListenerConnection(ctx context.Context, config config.Config) infraOption {
+	return func(deps *InfraDeps) error {
+		conn, err := amqp.DialConfig(
 
+			config.RabbitMQURL(),
+
+			amqp.Config{
+				Heartbeat: 10 * time.Second,
+				Locale:    "en_US",
+				Dial:      amqp.DefaultDial(5 * time.Second),
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("rabbit connect: %w", err)
+		}
+		deps.ListenerConnection = conn
 		return nil
 	}
 }
 
 func CloseInfraDeps(deps *InfraDeps) error {
+
 	if deps.Pool != nil {
 		deps.Pool.Close()
 	}
 
-	if deps.RabbitMQ != nil {
-		if err := deps.RabbitMQ.Close(); err != nil {
+	if deps.Publisher != nil {
+		if err := deps.Publisher.Close(); err != nil {
+			return err
+		}
+	}
+
+	if deps.ListenerConnection != nil {
+		if err := deps.ListenerConnection.Close(); err != nil {
 			return err
 		}
 	}

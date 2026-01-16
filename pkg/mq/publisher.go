@@ -2,170 +2,115 @@ package mq
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"log/slog"
-	"time"
-
-	"ride-hail/pkg/uuid"
+	"ride-hail/pkg/conc"
+	"sync"
+	"sync/atomic"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-type Publisher interface {
-	Publish(ctx context.Context, exchange, routingKey string, message interface{}) error
-	PublishWithCorrelationID(ctx context.Context, exchange, routingKey, correlationID string, message interface{}) error
+type Publisher struct {
+	conn     *amqp.Connection
+	pool     *conc.Pool[PublishArgs, error]
+	taskCh   chan PublishArgs
+	resultCh chan error
+	wg       sync.WaitGroup
+	closed   atomic.Bool
 }
 
-type MessagePublisher struct {
-	client *Client
+type WorkerPublisher struct {
+	id      int
+	tasks   int
+	Channel *amqp.Channel
 }
 
-func NewPublisher(client *Client) *MessagePublisher {
-	return &MessagePublisher{
-		client: client,
-	}
+func (wp *WorkerPublisher) Stat() string {
+	return "Worker ID: " + string(rune(wp.id)) + " Tasks Processed: " + string(rune(wp.tasks))
 }
-
-// publishes a message to an exchange with auto-generated correlation ID
-func (p *MessagePublisher) Publish(ctx context.Context, exchange, routingKey string, message interface{}) error {
-	correlationID := uuid.New().String()
-	return p.PublishWithCorrelationID(ctx, exchange, routingKey, correlationID, message)
+func (wp *WorkerPublisher) ID() int {
+	return wp.id
 }
-
-// publishes a message with a specific correlation ID
-func (p *MessagePublisher) PublishWithCorrelationID(ctx context.Context, exchange, routingKey, correlationID string, message interface{}) error {
-	body, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("failed to marshal message: %w", err)
-	}
-
-	publishing := amqp.Publishing{
-		ContentType:   "application/json",
-		CorrelationId: correlationID,
-		MessageId:     uuid.New().String(),
-		Timestamp:     time.Now(),
-		DeliveryMode:  amqp.Persistent, // Persist messages to disk
-		Body:          body,
-	}
-
-	if err := p.client.Send(ctx, exchange, routingKey, publishing); err != nil {
-		slog.Error("Failed to publish message",
-			"exchange", exchange,
-			"routing_key", routingKey,
-			"correlation_id", correlationID,
-			"error", err,
-		)
-		return fmt.Errorf("failed to publish message: %w", err)
-	}
-
-	slog.Debug("Message published",
-		"exchange", exchange,
-		"routing_key", routingKey,
-		"correlation_id", correlationID,
-		"message_id", publishing.MessageId,
+func (wp *WorkerPublisher) IncrementTasks() {
+	wp.tasks++
+}
+func (wp *WorkerPublisher) Work(task PublishArgs, result chan<- error) {
+	err := wp.Channel.Publish(
+		task.Exchange, // exchange
+		task.RouteKey, // routing key
+		false,         // mandatory
+		false,         // immediate
+		task.Message,
 	)
-
-	return nil
+	result <- err
 }
 
-// publishes ride-related events
-type RideEventPublisher struct {
-	publisher *MessagePublisher
-	exchange  string
+func (wp *WorkerPublisher) Close() error {
+	return wp.Channel.Close()
 }
 
-func NewRideEventPublisher(client *Client) *RideEventPublisher {
-	return &RideEventPublisher{
-		publisher: NewPublisher(client),
-		exchange:  "ride_topic",
+type PublishArgs struct {
+	Exchange string
+	RouteKey string
+	Message  amqp.Publishing
+}
+
+func NewPublisherPool(conn *amqp.Connection) (*Publisher, error) {
+	numWorkers := 10
+	workers := make([]conc.Worker[PublishArgs, error], numWorkers)
+	for i := 0; i < numWorkers; i++ {
+		channel, err := conn.Channel()
+		if err != nil {
+			return nil, err
+		}
+		workers[i] = &WorkerPublisher{
+			id:      i + 1,
+			Channel: channel,
+		}
+
+	}
+	pool := conc.NewWorkerPool(workers)
+
+	pool.Name = "RabbitMQ Publisher Pool"
+
+	pool.Create()
+
+	return &Publisher{
+		pool:     pool,
+		conn:     conn,
+		taskCh:   make(chan PublishArgs),
+		resultCh: make(chan error),
+		closed:   atomic.Bool{},
+	}, nil
+}
+
+func (p *Publisher) Start() {
+	p.wg.Add(1)
+	defer p.wg.Done()
+	for task := range p.taskCh {
+		p.pool.Work(task, p.resultCh)
+	}
+	p.pool.Wait()
+}
+
+func (p *Publisher) Publish(ctx context.Context, args PublishArgs) error {
+	if p.closed.Load() {
+		return fmt.Errorf("publisher is closed")
+	}
+	p.taskCh <- args
+	select {
+	// need create error handling mechanism
+	case err := <-p.resultCh:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
-func (p *RideEventPublisher) PublishRideRequest(ctx context.Context, rideType string, message interface{}) error {
-	routingKey := fmt.Sprintf("ride.request.%s", rideType)
-	return p.publisher.Publish(ctx, p.exchange, routingKey, message)
-}
-
-func (p *RideEventPublisher) PublishRideStatus(ctx context.Context, status string, message interface{}) error {
-	routingKey := fmt.Sprintf("ride.status.%s", status)
-	return p.publisher.Publish(ctx, p.exchange, routingKey, message)
-}
-
-func (p *RideEventPublisher) PublishRideStatusWithCorrelation(ctx context.Context, status, correlationID string, message interface{}) error {
-	routingKey := fmt.Sprintf("ride.status.%s", status)
-	return p.publisher.PublishWithCorrelationID(ctx, p.exchange, routingKey, correlationID, message)
-}
-
-// PublishRideStatusUpdate publishes a ride status update with ride and driver information
-func (p *RideEventPublisher) PublishRideStatusUpdate(ctx context.Context, rideID, status, driverID string) error {
-	message := RideStatusMessage{
-		UpdatedAt: time.Now(),
-		RideID:    rideID,
-		NewStatus: status,
-		DriverID:  driverID,
-	}
-	return p.PublishRideStatus(ctx, status, message)
-}
-
-// PublishRideStatusUpdateWithCorrelation publishes a ride status update with correlation ID
-func (p *RideEventPublisher) PublishRideStatusUpdateWithCorrelation(ctx context.Context, rideID, status, driverID, correlationID string) error {
-	message := RideStatusMessage{
-		UpdatedAt:     time.Now(),
-		RideID:        rideID,
-		NewStatus:     status,
-		DriverID:      driverID,
-		CorrelationID: correlationID,
-	}
-	return p.PublishRideStatusWithCorrelation(ctx, status, correlationID, message)
-}
-
-// publishes driver-related events
-type DriverEventPublisher struct {
-	publisher *MessagePublisher
-	exchange  string
-}
-
-func NewDriverEventPublisher(client *Client) *DriverEventPublisher {
-	return &DriverEventPublisher{
-		publisher: NewPublisher(client),
-		exchange:  "driver_topic",
-	}
-}
-
-func (p *DriverEventPublisher) PublishDriverResponse(ctx context.Context, rideID string, message interface{}) error {
-	routingKey := fmt.Sprintf("driver.response.%s", rideID)
-	return p.publisher.Publish(ctx, p.exchange, routingKey, message)
-}
-
-func (p *DriverEventPublisher) PublishDriverStatus(ctx context.Context, driverID string, message interface{}) error {
-	routingKey := fmt.Sprintf("driver.status.%s", driverID)
-	return p.publisher.Publish(ctx, p.exchange, routingKey, message)
-}
-
-func (p *DriverEventPublisher) PublishDriverStatusWithCorrelation(ctx context.Context, driverID, correlationID string, message interface{}) error {
-	routingKey := fmt.Sprintf("driver.status.%s", driverID)
-	return p.publisher.PublishWithCorrelationID(ctx, p.exchange, routingKey, correlationID, message)
-}
-
-// publishes location update events
-type LocationEventPublisher struct {
-	publisher *MessagePublisher
-	exchange  string
-}
-
-func NewLocationEventPublisher(client *Client) *LocationEventPublisher {
-	return &LocationEventPublisher{
-		publisher: NewPublisher(client),
-		exchange:  "location_fanout",
-	}
-}
-
-// publishes a location update (fanout exchange doesn't use routing keys)
-func (p *LocationEventPublisher) PublishLocationUpdate(ctx context.Context, message interface{}) error {
-	return p.publisher.Publish(ctx, p.exchange, "", message)
-}
-
-func (p *LocationEventPublisher) PublishLocationUpdateWithCorrelation(ctx context.Context, correlationID string, message interface{}) error {
-	return p.publisher.PublishWithCorrelationID(ctx, p.exchange, "", correlationID, message)
+func (p *Publisher) Close() error {
+	p.closed.Store(true)
+	close(p.taskCh)
+	p.wg.Wait()
+	close(p.resultCh)
+	return p.conn.Close()
 }

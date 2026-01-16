@@ -47,6 +47,7 @@ func (d *DriverApi) Start() error {
 	mux.Handle("POST /drivers/{driver_id}/location", chain(d.handler.location))
 	mux.Handle("POST /drivers/{driver_id}/start", chain(d.handler.start))
 	mux.Handle("POST /drivers/{driver_id}/complete", chain(d.handler.complete))
+
 	mux.Handle("GET /ws/drivers/{id}", chain(d.handler.websocket))
 
 	d.server.Handler = mux

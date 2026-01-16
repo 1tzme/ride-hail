@@ -118,6 +118,13 @@ func (h *handler) websocket(w http.ResponseWriter, r *http.Request) {
 	h.wsManager.ServeWS(w, r)
 }
 
+func (h *handler) accept(w http.ResponseWriter, r *http.Request) {
+
+}
+func (h *handler) reject(w http.ResponseWriter, r *http.Request) {
+
+}
+
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

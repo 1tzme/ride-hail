@@ -3,7 +3,7 @@ package driver
 import (
 	"context"
 	"errors"
-	"ride-hail/internal/services/driver/models"
+	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func statusOnline(ctx context.Context, qtx sqlc.Querier, args models.OnlineRequest) error {
+func statusOnline(ctx context.Context, qtx sqlc.Querier, args domain.OnlineRequest) error {
 	err := qtx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
 		Status: core.DriverStatusAvailable.String(),
 		ID:     args.DriverID,
@@ -37,7 +37,7 @@ func createSession(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) (u
 
 	return session.ID, nil
 }
-func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args models.LocationUpdateRequest) error {
+func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) error {
 	_, err := qtx.CreateCoordinateForDriver(ctx, sqlc.CreateCoordinateForDriverParams{
 		EntityID:  args.DriverID,
 		Address:   "",
@@ -51,7 +51,7 @@ func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args models.
 	return err
 }
 
-func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args models.LocationUpdateRequest) error {
+func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) error {
 	var (
 		latitude  = sqlc.NumericFromFloat(args.Latitude)
 		longitude = sqlc.NumericFromFloat(args.Longitude)
@@ -81,4 +81,34 @@ func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args models.Lo
 	})
 
 	return err
+}
+
+func UpdateDriverStatus(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID, status core.DriverStatus) error {
+	err := qtx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
+		Status: status.String(),
+		ID:     driverID,
+	})
+
+	return err
+}
+
+func completeRide(ctx context.Context, qtx sqlc.Querier, rideID uuid.UUID, finalFare float64) (sqlc.Ride, error) {
+	return qtx.UpdateRideCompleted(ctx, sqlc.UpdateRideCompletedParams{
+		ID:        rideID,
+		FinalFare: sqlc.NumericFromFloat(finalFare),
+	})
+}
+
+func updateDriverEarnings(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID, earnings float64) error {
+	return qtx.UpdateDriverStats(ctx, sqlc.UpdateDriverStatsParams{
+		ID:            driverID,
+		TotalEarnings: sqlc.NumericFromFloat(earnings),
+	})
+}
+
+func updateSessionEarnings(ctx context.Context, qtx sqlc.Querier, sessionID uuid.UUID, earnings float64) error {
+	return qtx.UpdateSessionStats(ctx, sqlc.UpdateSessionStatsParams{
+		ID:            sessionID,
+		TotalEarnings: sqlc.NumericFromFloat(earnings),
+	})
 }

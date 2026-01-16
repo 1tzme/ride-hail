@@ -16,7 +16,7 @@ import (
 
 func DriverRun(ctx context.Context, config config.Config) error {
 	infra, err := deps.NewInfraDeps(
-		deps.WithRabbit(ctx, config),
+		deps.WithPublisherConnection(ctx, config),
 		deps.WithPostgres(ctx, config),
 	)
 	if err != nil {
@@ -44,7 +44,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 
 	wsManager := api.DriverApi.GetWebsocketManager()
 	wsManager.StartWrite(ctx)
-
 
 	g.Go(func() error {
 		if err := api.DriverApi.Start(); err != nil && err != http.ErrServerClosed {

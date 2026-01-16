@@ -22,6 +22,7 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	EndDriverSession(ctx context.Context, arg EndDriverSessionParams) (DriverSession, error)
 	FindNearbyDrivers(ctx context.Context, arg FindNearbyDriversParams) ([]FindNearbyDriversRow, error)
+	GetActiveRideByDriver(ctx context.Context, driverID uuid.UUID) (Ride, error)
 	// Admin Service Queries
 	GetActiveRidesCount(ctx context.Context) (int64, error)
 	GetActiveRidesPaginated(ctx context.Context, arg GetActiveRidesPaginatedParams) ([]GetActiveRidesPaginatedRow, error)
