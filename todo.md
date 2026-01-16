@@ -217,10 +217,10 @@
   - [ ] Calculate ETA to pickup/destination
   - [ ] Forward location to passenger via WebSocket
 
-- [ ] Publisher for ride events (publisher infrastructure ready)
-  - [ ] Publish to `ride_topic` with routing keys:
-    - [ ] `ride.request.{ride_type}` for matching requests
-    - [ ] `ride.status.{status}` for status updates
+- [x] Publisher for ride events (publisher infrastructure ready)
+  - [x] Publish to `ride_topic` with routing keys:
+    - [x] `ride.request.{ride_type}` for matching requests - implemented in service.go:157
+    - [x] `ride.status.{status}` for status updates - implemented in service.go:293
 
 ### 3.6 Ride Lifecycle Management
 - [ ] Implement state machine for ride statuses:
