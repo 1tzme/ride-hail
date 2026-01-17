@@ -23,7 +23,17 @@ set
 where id = $1
   and status != 'COMPLETED'
   and status != 'CANCELLED'
-returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
+returning
+    id,
+    ride_number,
+    passenger_id,
+    vehicle_type,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes,
+    cancelled_at,
+    updated_at
 `
 
 type CancelRideParams struct {
@@ -31,32 +41,33 @@ type CancelRideParams struct {
 	CancellationReason *string
 }
 
-func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) (Ride, error) {
+type CancelRideRow struct {
+	ID                       uuid.UUID
+	RideNumber               string
+	PassengerID              uuid.UUID
+	VehicleType              *string
+	Status                   *string
+	EstimatedFare            pgtype.Numeric
+	EstimatedDistanceKm      pgtype.Numeric
+	EstimatedDurationMinutes pgtype.Int4
+	CancelledAt              *time.Time
+	UpdatedAt                time.Time
+}
+
+func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) (CancelRideRow, error) {
 	row := q.db.QueryRow(ctx, cancelRide, arg.ID, arg.CancellationReason)
-	var i Ride
+	var i CancelRideRow
 	err := row.Scan(
 		&i.ID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.RideNumber,
 		&i.PassengerID,
-		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedFare,
 		&i.EstimatedDistanceKm,
 		&i.EstimatedDurationMinutes,
-		&i.Priority,
-		&i.RequestedAt,
-		&i.MatchedAt,
-		&i.ArrivedAt,
-		&i.StartedAt,
-		&i.CompletedAt,
 		&i.CancelledAt,
-		&i.CancellationReason,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.PickupCoordinateID,
-		&i.DestinationCoordinateID,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -205,37 +216,49 @@ func (q *Queries) CreateRideEvent(ctx context.Context, arg CreateRideEventParams
 }
 
 const getRideByID = `-- name: GetRideByID :one
-select id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id from rides
+select
+    id,
+    ride_number,
+    passenger_id,
+    vehicle_type,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes,
+    created_at,
+    updated_at
+from rides
 where id = $1
 limit 1
 `
 
-func (q *Queries) GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error) {
+type GetRideByIDRow struct {
+	ID                       uuid.UUID
+	RideNumber               string
+	PassengerID              uuid.UUID
+	VehicleType              *string
+	Status                   *string
+	EstimatedFare            pgtype.Numeric
+	EstimatedDistanceKm      pgtype.Numeric
+	EstimatedDurationMinutes pgtype.Int4
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
+}
+
+func (q *Queries) GetRideByID(ctx context.Context, id uuid.UUID) (GetRideByIDRow, error) {
 	row := q.db.QueryRow(ctx, getRideByID, id)
-	var i Ride
+	var i GetRideByIDRow
 	err := row.Scan(
 		&i.ID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.RideNumber,
 		&i.PassengerID,
-		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedFare,
 		&i.EstimatedDistanceKm,
 		&i.EstimatedDurationMinutes,
-		&i.Priority,
-		&i.RequestedAt,
-		&i.MatchedAt,
-		&i.ArrivedAt,
-		&i.StartedAt,
-		&i.CompletedAt,
-		&i.CancelledAt,
-		&i.CancellationReason,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.PickupCoordinateID,
-		&i.DestinationCoordinateID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
