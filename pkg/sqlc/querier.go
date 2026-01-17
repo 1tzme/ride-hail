@@ -18,7 +18,7 @@ type Querier interface {
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
 	CreateDriverSession(ctx context.Context, driverID uuid.UUID) (DriverSession, error)
 	CreateLocationHistory(ctx context.Context, arg CreateLocationHistoryParams) error
-	CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
+	CreateRide(ctx context.Context, arg CreateRideParams) (CreateRideRow, error)
 	CreateRideEvent(ctx context.Context, arg CreateRideEventParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	EndDriverSession(ctx context.Context, arg EndDriverSessionParams) (DriverSession, error)
