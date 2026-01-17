@@ -107,6 +107,11 @@ func (h *handler) online(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := input.Validate(); err != nil {
+		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	driverID, err := uuid.FromString(driverIDStr)
 	if err != nil {
 		http.Error(w, "invalid driver_id", http.StatusBadRequest)
@@ -192,6 +197,11 @@ func (h *handler) location(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := input.Validate(); err != nil {
+		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	driverID, err := uuid.FromString(driverIDStr)
 	if err != nil {
 		http.Error(w, "invalid driver_id", http.StatusBadRequest)
@@ -237,6 +247,11 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	var input domain.StartRideRequest
 	if err := json.Unmarshal(data, &input); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+
+	if err := input.Validate(); err != nil {
+		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -291,6 +306,11 @@ func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
 	var input domain.CompleteRideRequest
 	if err := json.Unmarshal(data, &input); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+
+	if err := input.Validate(); err != nil {
+		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
