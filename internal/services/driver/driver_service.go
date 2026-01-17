@@ -45,7 +45,6 @@ func (s *DriverService) Online(ctx context.Context, arg domain.OnlineRequest) (s
 	}
 
 	tx, err := s.db.Begin(ctx)
-
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -62,18 +61,15 @@ func (s *DriverService) Online(ctx context.Context, arg domain.OnlineRequest) (s
 		Status: core.DriverStatusAvailable.String(),
 		ID:     arg.DriverID,
 	})
-
 	if err != nil {
 		return uuid.Nil, err
 	}
 
 	err = statusOnline(ctx, qtx, arg)
-
 	if err != nil {
 		return uuid.Nil, err
 	}
 	session, err = createSession(ctx, qtx, arg.DriverID)
-
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -118,7 +114,6 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 }
 
 func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInput) error {
-
 	if err := s.spec.StartRide(ctx, args); err != nil {
 		return err
 	}
@@ -135,7 +130,6 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 	}()
 	qtx := s.queries.WithTx(tx)
 	err = UpdateDriverStatus(ctx, qtx, args.DriverID, core.DriverStatusBusy)
-
 	if err != nil {
 		return err
 	}
@@ -191,7 +185,6 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 	}
 
 	tx, err := s.db.Begin(ctx)
-
 	if err != nil {
 		return err
 	}
