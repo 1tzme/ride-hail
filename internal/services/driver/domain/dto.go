@@ -1,11 +1,13 @@
-package driver
+package domain
 
 import (
 	"errors"
+	"ride-hail/pkg/uuid"
 	"time"
 )
 
 type OnlineRequest struct {
+	DriverID  uuid.UUID
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
 }
@@ -15,17 +17,19 @@ func (r *OnlineRequest) Validate() error {
 		return errors.New("invalid latitude: must be between -90 and 90")
 	}
 	if r.Longitude < -180 || r.Longitude > 180 {
-		return errors.New("invalid longitude: must be between -180 and 180")
+		return errors.New("invalid longitude: must be betwee -180 and 180")
 	}
 	return nil
 }
 
 type LocationUpdateRequest struct {
-	Latitude       float64 `json:"latitude"`
-	Longitude      float64 `json:"longitude"`
-	AccuracyMeters float64 `json:"accuracy_meters"`
-	SpeedKmh       float64 `json:"speed_kmh"`
-	HeadingDegrees float64 `json:"heading_degrees"`
+	DriverID       uuid.UUID  `json:"-"`
+	RideID         *uuid.UUID `json:"ride_id,omitempty"`
+	Latitude       float64    `json:"latitude"`
+	Longitude      float64    `json:"longitude"`
+	AccuracyMeters float64    `json:"accuracy_meters"`
+	SpeedKmh       float64    `json:"speed_kmh"`
+	HeadingDegrees float64    `json:"heading_degrees"`
 }
 
 func (r *LocationUpdateRequest) Validate() error {
@@ -48,13 +52,13 @@ func (r *LocationUpdateRequest) Validate() error {
 }
 
 type StartRideRequest struct {
-	RideID    string  `json:"ride_id"`
-	Latitude  float64 `json:"driver_location.latitude"`
-	Longitude float64 `json:"driver_location.longitude"`
+	RideID    uuid.UUID `json:"ride_id"`
+	Latitude  float64   `json:"driver_location.latitude"`
+	Longitude float64   `json:"driver_location.longitude"`
 }
 
 func (r *StartRideRequest) Validate() error {
-	if r.RideID == "" {
+	if r.RideID.IsZero() {
 		return errors.New("ride_id is required")
 	}
 	if r.Latitude < -90 || r.Latitude > 90 {
@@ -67,15 +71,15 @@ func (r *StartRideRequest) Validate() error {
 }
 
 type CompleteRideRequest struct {
-	RideID                string  `json:"ride_id"`
-	FinalLatitude         float64 `json:"final_location.latitude"`
-	FinalLongitude        float64 `json:"final_location.longitude"`
-	ActualDistanceKm      float64 `json:"actual_distance_km"`
-	ActualDurationMinutes int     `json:"actual_duration_minutes"`
+	RideID                uuid.UUID `json:"ride_id"`
+	FinalLatitude         float64   `json:"final_location.latitude"`
+	FinalLongitude        float64   `json:"final_location.longitude"`
+	ActualDistanceKm      float64   `json:"actual_distance_km"`
+	ActualDurationMinutes int       `json:"actual_duration_minutes"`
 }
 
 func (r *CompleteRideRequest) Validate() error {
-	if r.RideID == "" {
+	if r.RideID.IsZero() {
 		return errors.New("ride_id is required")
 	}
 	if r.FinalLatitude < -90 || r.FinalLatitude > 90 {
@@ -94,14 +98,14 @@ func (r *CompleteRideRequest) Validate() error {
 }
 
 type OnlineResponse struct {
-	Status    string `json:"status"`
-	SessionID string `json:"session_id"`
-	Message   string `json:"message"`
+	Status    string    `json:"status"`
+	SessionID uuid.UUID `json:"session_id"`
+	Message   string    `json:"message"`
 }
 
 type OfflineResponse struct {
 	Status         string          `json:"status"`
-	SessionID      string          `json:"session_id"`
+	SessionID      uuid.UUID       `json:"session_id"`
 	SessionSummary *SessionSummary `json:"session_summary,omitempty"`
 	Message        string          `json:"message"`
 }
@@ -113,19 +117,19 @@ type SessionSummary struct {
 }
 
 type LocationUpdateResponse struct {
-	CoordinateID string    `json:"coordinate_id"`
+	CoordinateID uuid.UUID `json:"coordinate_id"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 type StartRideResponse struct {
-	RideID    string    `json:"ride_id"`
+	RideID    uuid.UUID `json:"ride_id"`
 	Status    string    `json:"status"`
 	StartedAt time.Time `json:"started_at"`
 	Message   string    `json:"message"`
 }
 
 type CompleteRideResponse struct {
-	RideID         string    `json:"ride_id"`
+	RideID         uuid.UUID `json:"ride_id"`
 	Status         string    `json:"status"`
 	CompletedAt    time.Time `json:"completed_at"`
 	DriverEarnings float64   `json:"driver_earnings"`
@@ -138,31 +142,31 @@ type ErrorResponse struct {
 }
 
 type OnlineInput struct {
-	DriverID  string
+	DriverID  uuid.UUID
 	Latitude  float64
 	Longitude float64
 }
 
 type LocationUpdateInput struct {
-	DriverID       string
+	DriverID       uuid.UUID
 	Latitude       float64
 	Longitude      float64
 	AccuracyMeters float64
 	SpeedKmh       float64
 	HeadingDegrees float64
-	RideID         *string
+	RideID         *uuid.UUID
 }
 
 type StartRideInput struct {
-	DriverID  string
-	RideID    string
+	DriverID  uuid.UUID
+	RideID    uuid.UUID
 	Latitude  float64
 	Longitude float64
 }
 
 type CompleteRideInput struct {
-	DriverID              string
-	RideID                string
+	DriverID              uuid.UUID
+	RideID                uuid.UUID
 	FinalLatitude         float64
 	FinalLongitude        float64
 	ActualDistanceKm      float64
@@ -170,30 +174,30 @@ type CompleteRideInput struct {
 }
 
 type OnlineOutput struct {
-	SessionID string
+	SessionID uuid.UUID
 	Status    string
 }
 
 type OfflineOutput struct {
-	SessionID      string
+	SessionID      uuid.UUID
 	DurationHours  float64
 	RidesCompleted int
 	Earnings       float64
 }
 
 type LocationOutput struct {
-	CoordinateID string
+	CoordinateID uuid.UUID
 	UpdatedAt    time.Time
 }
 
 type StartRideOutput struct {
-	RideID    string
+	RideID    uuid.UUID
 	Status    string
 	StartedAt time.Time
 }
 
 type CompleteRideOutput struct {
-	RideID         string
+	RideID         uuid.UUID
 	Status         string
 	CompletedAt    time.Time
 	DriverEarnings float64

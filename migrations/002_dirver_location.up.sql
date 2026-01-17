@@ -22,7 +22,7 @@ create table drivers (
     rating decimal(3,2) default 5.0 check (rating between 1.0 and 5.0),
     total_rides integer default 0 check (total_rides >= 0),
     total_earnings decimal(10,2) default 0 check (total_earnings >= 0),
-    status text references "driver_status"(value),
+    status text references "driver_status"(value) not null default 'OFFLINE',
     is_verified boolean default false
 );
 

@@ -1,4 +1,4 @@
-package server
+package ws
 
 import (
 	"log/slog"
@@ -119,7 +119,7 @@ func (c *Client) writeMessages() {
 				return
 			}
 
-			if err := c.conn.WriteJSON(event); err != nil {
+			if err := c.conn.WriteMessage(websocket.TextMessage, event); err != nil {
 				return
 			}
 		case <-ticker.C:

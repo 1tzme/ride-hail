@@ -10,14 +10,17 @@ import (
 	"time"
 
 	"ride-hail/internal/deps"
+	"ride-hail/internal/services/driver"
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/group"
+	"ride-hail/pkg/sqlc"
 )
 
 func DriverRun(ctx context.Context, config config.Config) error {
 	infra, err := deps.NewInfraDeps(
-		deps.WithRabbit(ctx, config),
+		deps.WithPublisherConnection(ctx, config),
 		deps.WithPostgres(ctx, config),
+		deps.WithListenerConnection(ctx, config),
 	)
 	if err != nil {
 		return err
@@ -41,6 +44,24 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	defer cancel()
 
 	g, gCtx := group.WithContext(ctx)
+
+	wsManager := api.DriverApi.GetWebsocketManager()
+
+	matchingService := driver.NewMatchingService(
+		infra.Pool,
+		sqlc.New(infra.Pool),
+		infra.Publisher,
+		infra.ListenerConnection,
+	)
+
+	matchingService.WithWsReqCh(wsManager.ReadChannel())
+	wsManager.WithWriteChannel(matchingService.WriteChannel())
+	wsManager.StartWrite(ctx)
+
+	g.Go(func() error {
+		matchingService.Start(gCtx)
+		return nil
+	})
 
 	g.Go(func() error {
 		if err := api.DriverApi.Start(); err != nil && err != http.ErrServerClosed {
@@ -66,8 +87,8 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	})
 
 	g.Go(func() error {
-		<-gCtx.Done()
 
+		<-gCtx.Done()
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
 		err := api.DriverApi.StopServer(ctxWithTimeout)

@@ -1,4 +1,4 @@
-package server
+package ws
 
 import (
 	"context"
@@ -21,8 +21,8 @@ var upgrader = websocket.Upgrader{
 type Manager struct {
 	ctx          context.Context
 	clients      map[uuid.UUID]*Client
-	read         chan []byte
-	write        chan ResponseWs
+	read         chan ReadFromWs
+	write        chan WriteToWs
 	cancel       context.CancelFunc
 	wg           sync.WaitGroup
 	shutdownOnce sync.Once
@@ -34,8 +34,7 @@ func NewManager() *Manager {
 	return &Manager{
 		clients: make(map[uuid.UUID]*Client),
 		wg:      sync.WaitGroup{},
-		read:    make(chan []byte),
-		write:   make(chan ResponseWs),
+		read:    make(chan ReadFromWs),
 		ctx:     ctx,
 		cancel:  cancel,
 	}
@@ -83,14 +82,22 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer m.wg.Done()
 		for message := range client.inbound {
-			m.read <- message
+			m.read <- ReadFromWs{
+				Payload:    message,
+				ProducerID: client.id,
+			}
 		}
 	}()
 }
 
-type ResponseWs struct {
+type WriteToWs struct {
 	Payload    []byte
 	ConsumerID uuid.UUID
+}
+
+type ReadFromWs struct {
+	Payload    []byte
+	ProducerID uuid.UUID
 }
 
 func (m *Manager) StartWrite(ctx context.Context) {
@@ -130,12 +137,13 @@ func (m *Manager) StartWrite(ctx context.Context) {
 	}()
 }
 
-func (m *Manager) ReadChannel() <-chan []byte {
+func (m *Manager) ReadChannel() <-chan ReadFromWs {
 	return m.read
 }
 
-func (m *Manager) WriteChannel() chan<- ResponseWs {
-	return m.write
+func (m *Manager) WithWriteChannel(write chan WriteToWs) {
+	m.write = write
+
 }
 
 func (m *Manager) Shutdown() {

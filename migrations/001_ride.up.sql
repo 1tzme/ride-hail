@@ -22,12 +22,12 @@ values ('ACTIVE'), -- Active user
 
 -- Main users table
 create table users (
-    id uuid primary key default gen_random_uuid(),
+    id uuid primary key default gen_random_uuid (),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     email varchar(100) unique not null,
-    role text references "roles"(value) not null,
-    status text references "user_status"(value) not null default 'ACTIVE',
+    role text references "roles" (value) not null,
+    status text references "user_status" (value) not null default 'ACTIVE',
     password_hash text not null,
     salt text not null,
     attrs jsonb default '{}'::jsonb
@@ -62,19 +62,19 @@ create table coordinates (
     id uuid primary key default gen_random_uuid (),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
+
     entity_id uuid not null, -- driver_id or passenger_id
     entity_type varchar(20) not null check (
         entity_type in ('driver', 'passenger')
     ),
+
     address text not null,
     latitude decimal(10, 8) not null check (latitude between -90 and 90),
     longitude decimal(11, 8) not null check (
         longitude between -180 and 180
     ),
-    fare_amount decimal(10, 2) check (fare_amount >= 0),
-    distance_km decimal(8, 2) check (distance_km >= 0),
-    duration_minutes integer check (duration_minutes >= 0),
     is_current boolean default true
+
 );
 
 -- Create indexes for performance
@@ -94,6 +94,8 @@ create table rides (
     driver_id uuid references users (id),
     vehicle_type text references "vehicle_type" (value),
     status text references "ride_status" (value),
+    estimated_distance_km decimal(8, 2) check (distance_km >= 0),
+    estimated_duration_minutes integer check (duration_minutes >= 0),
     priority integer default 1 check (priority between 1 and 10),
     requested_at timestamptz default now(),
     matched_at timestamptz,

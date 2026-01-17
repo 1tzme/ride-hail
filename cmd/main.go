@@ -15,6 +15,7 @@ func main() {
 	ctx := context.Background()
 
 	cfg, err := config.LoadConfig()
+
 	if err != nil {
 		fmt.Println("Failed to load config:", err)
 		os.Exit(1)
@@ -26,7 +27,8 @@ func main() {
 		os.Exit(1)
 	}
 	slog.SetDefault(log)
-	err = runner.AdminRun(ctx, *cfg)
+	err = runner.Run(ctx, *cfg)
+
 	if err != nil {
 		slog.Error("Application error", slog.String("error", err.Error()))
 		os.Exit(1)
