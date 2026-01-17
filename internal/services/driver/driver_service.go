@@ -2,6 +2,7 @@ package driver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -35,6 +36,31 @@ func NewDriverService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Pub
 		publisher: publisher,
 		spec:      specification.NewDriverSpecification(queries),
 	}
+}
+
+func (s *DriverService) RegisterDriver(ctx context.Context, arg domain.RegisterDriverInput) error {
+	if err := arg.Validate(); err != nil {
+		return fmt.Errorf("validation failed: %w", err)
+	}
+
+	vehicleAttrsJSON, err := json.Marshal(arg.VehicleAttrs)
+	if err != nil {
+		return fmt.Errorf("failed to marshal vehicle_attrs: %w", err)
+	}
+
+	_, err = s.queries.CreateDriver(ctx, sqlc.CreateDriverParams{
+		ID:            arg.UserID,
+		LicenseNumber: arg.LicenseNumber,
+		VehicleType:   &arg.VehicleType,
+		VehicleAttrs:  vehicleAttrsJSON,
+		Status:        core.DriverStatusOffline.String(),
+		IsVerified:    sqlc.BoolFromBool(false),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create driver: %w", err)
+	}
+
+	return nil
 }
 
 func (s *DriverService) Online(ctx context.Context, arg domain.OnlineRequest) (session uuid.UUID, err error) {

@@ -23,3 +23,17 @@ func TimeToPgxTime(t time.Time) pgtype.Timestamp {
 	_ = ts.Scan(t)
 	return ts
 }
+
+func BoolFromBool(v bool) pgtype.Bool {
+	return pgtype.Bool{
+		Bool:  v,
+		Valid: true,
+	}
+}
+
+func BoolToBool(v pgtype.Bool) bool {
+	if !v.Valid {
+		return false
+	}
+	return v.Bool
+}

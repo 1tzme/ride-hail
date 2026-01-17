@@ -23,11 +23,7 @@ set
 where id = $1
   and status != 'COMPLETED'
   and status != 'CANCELLED'
-<<<<<<< HEAD
-returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
-=======
 returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
->>>>>>> drive
 `
 
 type CancelRideParams struct {

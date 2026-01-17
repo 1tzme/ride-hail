@@ -24,13 +24,18 @@ type Coordinate struct {
 	IsCurrent  pgtype.Bool
 }
 
-type DriverSession struct {
+type Driver struct {
 	ID            uuid.UUID
-	DriverID      uuid.UUID
-	StartedAt     time.Time
-	EndedAt       *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	LicenseNumber string
+	VehicleType   *string
+	VehicleAttrs  any
+	Rating        pgtype.Numeric
 	TotalRides    pgtype.Int4
 	TotalEarnings pgtype.Numeric
+	Status        string
+	IsVerified    pgtype.Bool
 }
 
 type Ride struct {
