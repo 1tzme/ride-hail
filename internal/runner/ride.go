@@ -19,6 +19,7 @@ func RideRun(ctx context.Context, config config.Config) error {
 	infra, err := deps.NewInfraDeps(
 		deps.WithPublisherConnection(ctx, config),
 		deps.WithPostgres(ctx, config),
+		deps.WithListenerConnection(ctx, config),
 	)
 	if err != nil {
 		return err
@@ -42,6 +43,22 @@ func RideRun(ctx context.Context, config config.Config) error {
 	defer cancel()
 
 	g, gCtx := group.WithContext(ctx)
+
+	// Initialize WebSocket manager and ride event consumer
+	wsManager := api.RideApi.GetWebsocketManager()
+
+	rideEventConsumer := app.RideService.NewRideEventConsumer()
+	wsManager.WithWriteChannel(rideEventConsumer.WriteChannel())
+	wsManager.StartWrite(ctx)
+
+	// Start ride event consumer
+	g.Go(func() error {
+		if err := rideEventConsumer.Start(gCtx); err != nil {
+			slog.Error("Ride event consumer error", slog.String("error", err.Error()))
+			return err
+		}
+		return nil
+	})
 
 	g.Go(func() error {
 		if err := api.RideApi.Start(); err != nil && err != http.ErrServerClosed {
