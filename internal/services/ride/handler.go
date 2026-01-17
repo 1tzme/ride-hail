@@ -8,17 +8,17 @@ import (
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
-	"ride-hail/pkg/server"
 	"ride-hail/pkg/uuid"
+	"ride-hail/pkg/ws"
 )
 
 type handler struct {
 	service *RideService
-	manager *server.Manager
+	manager *ws.Manager
 	auth    *auth.AuthService
 }
 
-func newHandler(service *RideService, manager *server.Manager, auth *auth.AuthService) *handler {
+func newHandler(service *RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
 	return &handler{
 		service: service,
 		manager: manager,

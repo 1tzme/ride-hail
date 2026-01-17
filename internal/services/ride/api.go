@@ -7,20 +7,20 @@ import (
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
-	"ride-hail/pkg/server"
+	"ride-hail/pkg/ws"
 )
 
 type RideApi struct {
-	websocketManager *server.Manager
+	websocketManager *ws.Manager
 	authMiddleware   middleware.Middleware
 	handler          *handler
 	server           *http.Server
 }
 
 func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
-	wsManager := server.NewManager()
+	wsManager := ws.NewManager()
 
-	authMiddleware := middleware.AuthMiddleware(*authService,core.UserRolePassenger)
+	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRolePassenger)
 	handler := newHandler(ride, wsManager, authService)
 
 	api := &RideApi{
@@ -56,6 +56,6 @@ func (r *RideApi) StopServer(ctx context.Context) error {
 	return r.server.Shutdown(ctx)
 }
 
-func (r *RideApi) GetWebsocketManager() *server.Manager {
+func (r *RideApi) GetWebsocketManager() *ws.Manager {
 	return r.websocketManager
 }

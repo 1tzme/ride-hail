@@ -1,4 +1,4 @@
-package server
+package ws
 
 import (
 	"log/slog"
