@@ -34,6 +34,10 @@ func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publi
 	}
 }
 
+func (r *RideService) NewRideEventConsumer() *RideEventConsumer {
+	return NewRideEventConsumer(r.db, r.queries, r.consumer)
+}
+
 type RideRate struct {
 	Base   float64
 	PerKm  float64
