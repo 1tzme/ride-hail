@@ -2,9 +2,34 @@ package domain
 
 import (
 	"errors"
-	"ride-hail/pkg/uuid"
 	"time"
+
+	"ride-hail/pkg/uuid"
 )
+
+type RegisterDriverInput struct {
+	UserID        uuid.UUID
+	LicenseNumber string
+	VehicleType   string
+	VehicleAttrs  map[string]interface{}
+}
+
+func (r *RegisterDriverInput) Validate() error {
+	if r.UserID.IsZero() {
+		return errors.New("user_id is required")
+	}
+	if r.LicenseNumber == "" {
+		return errors.New("license_number is required")
+	}
+	if r.VehicleType == "" {
+		return errors.New("vehicle_type is required")
+	}
+	validTypes := map[string]bool{"ECONOMY": true, "PREMIUM": true, "XL": true}
+	if !validTypes[r.VehicleType] {
+		return errors.New("invalid vehicle_type: must be ECONOMY, PREMIUM, or XL")
+	}
+	return nil
+}
 
 type OnlineRequest struct {
 	DriverID  uuid.UUID

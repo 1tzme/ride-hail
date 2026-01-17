@@ -30,8 +30,16 @@ func newHandler(service *driver.DriverService, authService *auth.AuthService, ws
 	}
 }
 
+type DriverRegisterInput struct {
+	Email         string                 `json:"email"`
+	Password      string                 `json:"password"`
+	LicenseNumber string                 `json:"license_number"`
+	VehicleType   string                 `json:"vehicle_type"`
+	VehicleAttrs  map[string]interface{} `json:"vehicle_attrs"`
+}
+
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
-	var input auth.RegisterInput
+	var input DriverRegisterInput
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "failed to read body", http.StatusBadRequest)
@@ -43,14 +51,61 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.auth.SignUp(r.Context(), input, core.UserRoleDriver)
-	if err != nil {
-		http.Error(w, "failed to register user: "+err.Error(), http.StatusBadRequest)
+	if input.Email == "" || input.Password == "" {
+		http.Error(w, "email and password are required", http.StatusBadRequest)
+		return
+	}
+	if input.LicenseNumber == "" {
+		http.Error(w, "license_number is required", http.StatusBadRequest)
+		return
+	}
+	if input.VehicleType == "" {
+		http.Error(w, "vehicle_type is required (ECONOMY, PREMIUM, XL)", http.StatusBadRequest)
 		return
 	}
 
+	validTypes := map[string]bool{"ECONOMY": true, "PREMIUM": true, "XL": true}
+	if !validTypes[input.VehicleType] {
+		http.Error(w, "invalid vehicle_type: must be ECONOMY, PREMIUM, or XL", http.StatusBadRequest)
+		return
+	}
+
+	authInput := auth.RegisterInput{
+		Email:    input.Email,
+		Password: input.Password,
+		Attrs:    make(map[string]string),
+	}
+
+	token, err := h.auth.SignUp(r.Context(), authInput, core.UserRoleDriver)
+	if err != nil {
+		http.Error(w, "failed to register driver: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	claims, err := h.auth.ParseToken(token)
+	if err != nil {
+		http.Error(w, "failed to parse token: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	userID := claims.UserID
+
+	if err := h.service.RegisterDriver(r.Context(), domain.RegisterDriverInput{
+		UserID:        userID,
+		LicenseNumber: input.LicenseNumber,
+		VehicleType:   input.VehicleType,
+		VehicleAttrs:  input.VehicleAttrs,
+	}); err != nil {
+		http.Error(w, "failed to create driver record: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	response := map[string]interface{}{
+		"token":   token,
+		"message": "Driver registered successfully",
+	}
+
 	w.WriteHeader(http.StatusCreated)
-	_, _ = w.Write([]byte(token))
+	json.NewEncoder(w).Encode(response)
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {

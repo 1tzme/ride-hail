@@ -212,3 +212,59 @@ SET
     total_earnings = total_earnings + $2
 WHERE
     id = $1;
+
+-- name: CreateDriver :one
+INSERT INTO drivers (
+    id,
+    license_number,
+    vehicle_type,
+    vehicle_attrs,
+    status,
+    is_verified,
+    rating,
+    total_rides,
+    total_earnings,
+    created_at,
+    updated_at
+)
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    5.0,
+    0,
+    0,
+    NOW(),
+    NOW()
+)
+RETURNING 
+    id,
+    created_at,
+    updated_at,
+    license_number,
+    vehicle_type,
+    vehicle_attrs,
+    rating,
+    total_rides,
+    total_earnings,
+    status,
+    is_verified;
+
+-- name: GetDriverByID :one
+SELECT 
+    id,
+    created_at,
+    updated_at,
+    license_number,
+    vehicle_type,
+    vehicle_attrs,
+    rating,
+    total_rides,
+    total_earnings,
+    status,
+    is_verified
+FROM drivers
+WHERE id = $1;

@@ -15,6 +15,7 @@ type Querier interface {
 	CancelRide(ctx context.Context, arg CancelRideParams) (Ride, error)
 	CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error)
 	CreateCoordinateForDriver(ctx context.Context, arg CreateCoordinateForDriverParams) (Coordinate, error)
+	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
 	CreateDriverSession(ctx context.Context, driverID uuid.UUID) (DriverSession, error)
 	CreateLocationHistory(ctx context.Context, arg CreateLocationHistoryParams) error
 	CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error)
@@ -33,6 +34,7 @@ type Querier interface {
 	GetBusyDriversCount(ctx context.Context) (int64, error)
 	GetCancellationRate(ctx context.Context) (interface{}, error)
 	GetCurrentDriverSession(ctx context.Context, driverID uuid.UUID) (DriverSession, error)
+	GetDriverByID(ctx context.Context, id uuid.UUID) (Driver, error)
 	GetDriverCurrentLocation(ctx context.Context, entityID uuid.UUID) (Coordinate, error)
 	GetDriverDistributionByVehicleType(ctx context.Context) ([]GetDriverDistributionByVehicleTypeRow, error)
 	GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error)

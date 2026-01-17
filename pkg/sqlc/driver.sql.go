@@ -63,6 +63,82 @@ func (q *Queries) CreateCoordinateForDriver(ctx context.Context, arg CreateCoord
 	return i, err
 }
 
+const createDriver = `-- name: CreateDriver :one
+INSERT INTO drivers (
+    id,
+    license_number,
+    vehicle_type,
+    vehicle_attrs,
+    status,
+    is_verified,
+    rating,
+    total_rides,
+    total_earnings,
+    created_at,
+    updated_at
+)
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    5.0,
+    0,
+    0,
+    NOW(),
+    NOW()
+)
+RETURNING 
+    id,
+    created_at,
+    updated_at,
+    license_number,
+    vehicle_type,
+    vehicle_attrs,
+    rating,
+    total_rides,
+    total_earnings,
+    status,
+    is_verified
+`
+
+type CreateDriverParams struct {
+	ID            uuid.UUID
+	LicenseNumber string
+	VehicleType   *string
+	VehicleAttrs  any
+	Status        string
+	IsVerified    pgtype.Bool
+}
+
+func (q *Queries) CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error) {
+	row := q.db.QueryRow(ctx, createDriver,
+		arg.ID,
+		arg.LicenseNumber,
+		arg.VehicleType,
+		arg.VehicleAttrs,
+		arg.Status,
+		arg.IsVerified,
+	)
+	var i Driver
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LicenseNumber,
+		&i.VehicleType,
+		&i.VehicleAttrs,
+		&i.Rating,
+		&i.TotalRides,
+		&i.TotalEarnings,
+		&i.Status,
+		&i.IsVerified,
+	)
+	return i, err
+}
+
 const createDriverSession = `-- name: CreateDriverSession :one
 INSERT INTO
     driver_sessions (driver_id, started_at)
@@ -340,6 +416,42 @@ func (q *Queries) GetCurrentDriverSession(ctx context.Context, driverID uuid.UUI
 		&i.EndedAt,
 		&i.TotalRides,
 		&i.TotalEarnings,
+	)
+	return i, err
+}
+
+const getDriverByID = `-- name: GetDriverByID :one
+SELECT 
+    id,
+    created_at,
+    updated_at,
+    license_number,
+    vehicle_type,
+    vehicle_attrs,
+    rating,
+    total_rides,
+    total_earnings,
+    status,
+    is_verified
+FROM drivers
+WHERE id = $1
+`
+
+func (q *Queries) GetDriverByID(ctx context.Context, id uuid.UUID) (Driver, error) {
+	row := q.db.QueryRow(ctx, getDriverByID, id)
+	var i Driver
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LicenseNumber,
+		&i.VehicleType,
+		&i.VehicleAttrs,
+		&i.Rating,
+		&i.TotalRides,
+		&i.TotalEarnings,
+		&i.Status,
+		&i.IsVerified,
 	)
 	return i, err
 }
