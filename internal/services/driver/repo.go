@@ -3,6 +3,7 @@ package driver
 import (
 	"context"
 	"errors"
+
 	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/sqlc"
@@ -19,6 +20,7 @@ func statusOnline(ctx context.Context, qtx sqlc.Querier, args domain.OnlineReque
 
 	return err
 }
+
 func statusOffline(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) error {
 	err := qtx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
 		Status: core.DriverStatusOffline.String(),
@@ -29,7 +31,6 @@ func statusOffline(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) er
 }
 
 func createSession(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) (uuid.UUID, error) {
-
 	session, err := qtx.CreateDriverSession(ctx, driverID)
 	if err != nil {
 		return uuid.Nil, err
@@ -37,6 +38,7 @@ func createSession(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) (u
 
 	return session.ID, nil
 }
+
 func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) error {
 	_, err := qtx.CreateCoordinateForDriver(ctx, sqlc.CreateCoordinateForDriverParams{
 		EntityID:  args.DriverID,
@@ -52,16 +54,12 @@ func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args domain.
 }
 
 func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) error {
-	var (
-		latitude  = sqlc.NumericFromFloat(args.Latitude)
-		longitude = sqlc.NumericFromFloat(args.Longitude)
-	)
-
 	currLocation, err := qtx.GetDriverCurrentLocation(ctx, args.DriverID)
-	if err == nil {
-		latitude = currLocation.Latitude
-		longitude = currLocation.Longitude
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
 		return err
 	}
 
@@ -72,8 +70,8 @@ func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.Lo
 
 	err = qtx.CreateLocationHistory(ctx, sqlc.CreateLocationHistoryParams{
 		DriverID:       args.DriverID,
-		Latitude:       latitude,
-		Longitude:      longitude,
+		Latitude:       currLocation.Latitude,
+		Longitude:      currLocation.Longitude,
 		AccuracyMeters: sqlc.NumericFromFloat(args.AccuracyMeters),
 		SpeedKmh:       sqlc.NumericFromFloat(args.SpeedKmh),
 		HeadingDegrees: sqlc.NumericFromFloat(args.HeadingDegrees),

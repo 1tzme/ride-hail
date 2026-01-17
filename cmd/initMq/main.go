@@ -1,4 +1,4 @@
-package initmq
+package main
 
 import (
 	"fmt"
