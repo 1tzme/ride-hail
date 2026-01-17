@@ -12,7 +12,7 @@ import (
 )
 
 type Querier interface {
-	CancelRide(ctx context.Context, arg CancelRideParams) (Ride, error)
+	CancelRide(ctx context.Context, arg CancelRideParams) (CancelRideRow, error)
 	CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error)
 	CreateCoordinateForDriver(ctx context.Context, arg CreateCoordinateForDriverParams) (Coordinate, error)
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
@@ -37,7 +37,7 @@ type Querier interface {
 	GetDriverByID(ctx context.Context, id uuid.UUID) (Driver, error)
 	GetDriverCurrentLocation(ctx context.Context, entityID uuid.UUID) (Coordinate, error)
 	GetDriverDistributionByVehicleType(ctx context.Context) ([]GetDriverDistributionByVehicleTypeRow, error)
-	GetRideByID(ctx context.Context, id uuid.UUID) (Ride, error)
+	GetRideByID(ctx context.Context, id uuid.UUID) (GetRideByIDRow, error)
 	GetTodayRevenue(ctx context.Context) (interface{}, error)
 	GetTodayRidesCount(ctx context.Context) (int64, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)

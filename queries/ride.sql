@@ -53,7 +53,18 @@ insert into ride_events (
 );
 
 -- name: GetRideByID :one
-select * from rides
+select
+    id,
+    ride_number,
+    passenger_id,
+    vehicle_type,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes,
+    created_at,
+    updated_at
+from rides
 where id = $1
 limit 1;
 
@@ -67,7 +78,17 @@ set
 where id = $1
   and status != 'COMPLETED'
   and status != 'CANCELLED'
-returning *;
+returning
+    id,
+    ride_number,
+    passenger_id,
+    vehicle_type,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes,
+    cancelled_at,
+    updated_at;
 
 -- name: IncrementRideCounter :one
 INSERT INTO ride_counters (day, counter)
