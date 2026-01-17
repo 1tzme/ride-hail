@@ -128,7 +128,14 @@ insert into rides (
     $7,
     $8
 )
-returning id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
+returning 
+id,
+    ride_number,
+    passenger_id,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes
 `
 
 type CreateRideParams struct {
@@ -142,7 +149,17 @@ type CreateRideParams struct {
 	EstimatedDurationMinutes pgtype.Int4
 }
 
-func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (Ride, error) {
+type CreateRideRow struct {
+	ID                       uuid.UUID
+	RideNumber               string
+	PassengerID              uuid.UUID
+	Status                   *string
+	EstimatedFare            pgtype.Numeric
+	EstimatedDistanceKm      pgtype.Numeric
+	EstimatedDurationMinutes pgtype.Int4
+}
+
+func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (CreateRideRow, error) {
 	row := q.db.QueryRow(ctx, createRide,
 		arg.RideNumber,
 		arg.PassengerID,
@@ -153,30 +170,15 @@ func (q *Queries) CreateRide(ctx context.Context, arg CreateRideParams) (Ride, e
 		arg.EstimatedDistanceKm,
 		arg.EstimatedDurationMinutes,
 	)
-	var i Ride
+	var i CreateRideRow
 	err := row.Scan(
 		&i.ID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.RideNumber,
 		&i.PassengerID,
-		&i.DriverID,
-		&i.VehicleType,
 		&i.Status,
+		&i.EstimatedFare,
 		&i.EstimatedDistanceKm,
 		&i.EstimatedDurationMinutes,
-		&i.Priority,
-		&i.RequestedAt,
-		&i.MatchedAt,
-		&i.ArrivedAt,
-		&i.StartedAt,
-		&i.CompletedAt,
-		&i.CancelledAt,
-		&i.CancellationReason,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.PickupCoordinateID,
-		&i.DestinationCoordinateID,
 	)
 	return i, err
 }

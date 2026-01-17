@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"ride-hail/internal/shared/core"
@@ -93,9 +95,11 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		return CreateRideResponse{}, fmt.Errorf("failed to increment counter: %w", err)
 	}
 
+	log.Printf("Passenger entity type: %s", core.UserRolePassenger.String())
+
 	pickup, err := qTx.CreateCoordinate(ctx, sqlc.CreateCoordinateParams{
 		EntityID:   req.PassengerID,
-		EntityType: core.UserRolePassenger.String(),
+		EntityType: strings.ToLower(core.UserRolePassenger.String()),
 		Address:    req.PickupAddress,
 		Latitude:   sqlc.NumericFromFloat(req.PickupLat),
 		Longitude:  sqlc.NumericFromFloat(req.PickupLng),
@@ -106,7 +110,7 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 
 	destination, err := qTx.CreateCoordinate(ctx, sqlc.CreateCoordinateParams{
 		EntityID:   req.PassengerID,
-		EntityType: core.UserRolePassenger.String(),
+		EntityType: strings.ToLower(core.UserRolePassenger.String()),
 		Address:    req.DestAddress,
 		Latitude:   sqlc.NumericFromFloat(req.DestLat),
 		Longitude:  sqlc.NumericFromFloat(req.DestLng),

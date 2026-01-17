@@ -20,7 +20,14 @@ insert into rides (
     $7,
     $8
 )
-returning *;
+returning 
+id,
+    ride_number,
+    passenger_id,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes;
 
 -- name: CreateCoordinate :one
 insert into coordinates (
