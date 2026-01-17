@@ -1,14 +1,20 @@
 package sqlc
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func NumericFromFloat(v float64) pgtype.Numeric {
+	str := fmt.Sprintf("%.8f", v)
+
 	var n pgtype.Numeric
-	_ = n.Scan(v)
+	err := n.Scan(str)
+	if err != nil {
+		return pgtype.Numeric{Valid: false}
+	}
 	return n
 }
 
