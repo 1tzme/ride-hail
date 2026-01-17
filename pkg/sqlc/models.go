@@ -7,9 +7,8 @@ package sqlc
 import (
 	"time"
 
-	"ride-hail/pkg/uuid"
-
 	"github.com/jackc/pgx/v5/pgtype"
+	"ride-hail/pkg/uuid"
 )
 
 type Coordinate struct {
@@ -36,6 +35,15 @@ type Driver struct {
 	TotalEarnings pgtype.Numeric
 	Status        string
 	IsVerified    pgtype.Bool
+}
+
+type DriverSession struct {
+	ID            uuid.UUID
+	DriverID      uuid.UUID
+	StartedAt     time.Time
+	EndedAt       *time.Time
+	TotalRides    pgtype.Int4
+	TotalEarnings pgtype.Numeric
 }
 
 type Ride struct {
