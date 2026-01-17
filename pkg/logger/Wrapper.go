@@ -6,12 +6,14 @@ import (
 )
 
 type HandlerMiddleware struct {
-	log slog.Handler
+	log       slog.Handler
+	sanitizer *SensitiveDataSanitizer
 }
 
 func NewHandlerMiddleware(log slog.Handler) *HandlerMiddleware {
 	return &HandlerMiddleware{
-		log: log,
+		log:       log,
+		sanitizer: NewSanitizer(),
 	}
 }
 
@@ -39,6 +41,15 @@ func (h *HandlerMiddleware) Handle(ctx context.Context, r slog.Record) error {
 	if r.Level >= slog.LevelError {
 		r.Add(slog.Any("source", r.Source()))
 	}
+	
+	// Sanitize the message if sanitizer is available
+	if h.sanitizer != nil {
+		sanitized := h.sanitizer.Sanitize(r.Message)
+		if sanitized != r.Message {
+			r.Message = sanitized
+		}
+	}
+	
 	return h.log.Handle(ctx, r)
 }
 
