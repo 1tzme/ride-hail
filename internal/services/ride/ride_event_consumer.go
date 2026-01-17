@@ -275,12 +275,9 @@ func (s *RideEventConsumer) handleLocationUpdate(ctx context.Context, msg amqp09
 	}
 
 	// Calculate ETA if we have pickup location
-	var eta *time.Time
-	if loc.SpeedKmh > 0 {
-		// For now, skip ETA calculation - would need a GetCoordinateByID query
-		// In production, add: -- name: GetCoordinateByID :one
-		// SELECT * FROM coordinates WHERE id = $1;
-	}
+	// For now, skip ETA calculation - would need a GetCoordinateByID query
+	// In production, add: -- name: GetCoordinateByID :one
+	// SELECT * FROM coordinates WHERE id = $1;
 
 	// Build location update for passenger
 	notification := passengerLocationUpdate{
@@ -292,10 +289,6 @@ func (s *RideEventConsumer) handleLocationUpdate(ctx context.Context, msg amqp09
 		},
 		SpeedKmh:       loc.SpeedKmh,
 		HeadingDegrees: loc.HeadingDegrees,
-	}
-
-	if eta != nil {
-		notification.EstimatedArrival = eta
 	}
 
 	payload, err := json.Marshal(notification)
