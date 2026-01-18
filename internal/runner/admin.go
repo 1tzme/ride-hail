@@ -15,26 +15,11 @@ import (
 )
 
 func AdminRun(ctx context.Context, config config.Config) error {
-	infra, err := deps.NewInfraDeps(
-		deps.WithPostgres(ctx, config),
-	)
+	container, err := deps.NewContainer(ctx, config)
 	if err != nil {
 		return err
 	}
-	app, err := deps.NewAppDeps(
-		deps.WithAuthService(infra),
-		deps.WithAdminService(infra),
-	)
-	if err != nil {
-		return err
-	}
-
-	api, err := deps.NewApiDeps(
-		deps.WithAdminApi(app, config),
-	)
-	if err != nil {
-		return err
-	}
+	defer container.Close()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -42,7 +27,7 @@ func AdminRun(ctx context.Context, config config.Config) error {
 	g, gCtx := group.WithContext(ctx)
 
 	g.Go(func() error {
-		if err := api.AdminApi.Start(); err != nil && err != http.ErrServerClosed {
+		if err := container.AdminApi.Start(); err != nil && err != http.ErrServerClosed {
 			return err
 		}
 		return nil
@@ -68,7 +53,7 @@ func AdminRun(ctx context.Context, config config.Config) error {
 
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
-		err := api.AdminApi.StopServer(ctxWithTimeout)
+		err := container.AdminApi.StopServer(ctxWithTimeout)
 		if err != nil {
 			slog.Error("failed to stop Admin API server", slog.String("error", err.Error()))
 			return err

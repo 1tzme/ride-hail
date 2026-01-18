@@ -17,43 +17,27 @@ import (
 )
 
 func DriverRun(ctx context.Context, config config.Config) error {
-	infra, err := deps.NewInfraDeps(
-		deps.WithPublisherConnection(ctx, config),
-		deps.WithPostgres(ctx, config),
-		deps.WithListenerConnection(ctx, config),
-	)
+	container, err := deps.NewContainer(ctx, config)
 	if err != nil {
 		return err
 	}
-	app, err := deps.NewAppDeps(
-		deps.WithAuthService(infra),
-		deps.WithDriverService(infra),
-	)
-	if err != nil {
-		return err
-	}
+	defer container.Close()
 
-	api, err := deps.NewApiDeps(
-		deps.WithDriverApi(app, config),
-	)
-	slog.Info("DriverRun: API dependencies initialized on port ", slog.Int("port", config.Ports.DriverLocationService))
-	if err != nil {
-		return err
-	}
+	slog.Info("Driver API initialized", slog.Int("port", config.Ports.DriverLocationService))
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	g, gCtx := group.WithContext(ctx)
 
-	wsManager := api.DriverApi.GetWebsocketManager()
+	wsManager := container.DriverApi.GetWebsocketManager()
 
 	matchingService := driver.NewMatchingService(
-		infra.Pool,
-		sqlc.New(infra.Pool),
-		infra.Publisher,
-		infra.ListenerConnection,
-		app.AuthService,
+		container.Pool,
+		sqlc.New(container.Pool),
+		container.Publisher,
+		container.ListenerConnection,
+		container.AuthService,
 	)
 
 	wsManager.WithWriteChannel(matchingService.WriteChannel())
@@ -69,7 +53,7 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	})
 
 	g.Go(func() error {
-		if err := api.DriverApi.Start(); err != nil && err != http.ErrServerClosed {
+		if err := container.DriverApi.Start(); err != nil && err != http.ErrServerClosed {
 			slog.Error("Driver API server error", slog.String("error", err.Error()))
 			return err
 		}
@@ -95,7 +79,7 @@ func DriverRun(ctx context.Context, config config.Config) error {
 		<-gCtx.Done()
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
-		err := api.DriverApi.StopServer(ctxWithTimeout)
+		err := container.DriverApi.StopServer(ctxWithTimeout)
 		if err != nil {
 			slog.Error("failed to stop Driver API server", slog.String("error", err.Error()))
 			return err

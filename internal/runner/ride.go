@@ -16,28 +16,11 @@ import (
 
 // RideRun initializes and runs the Ride service.
 func RideRun(ctx context.Context, config config.Config) error {
-	infra, err := deps.NewInfraDeps(
-		deps.WithPublisherConnection(ctx, config),
-		deps.WithPostgres(ctx, config),
-		deps.WithListenerConnection(ctx, config),
-	)
+	container, err := deps.NewContainer(ctx, config)
 	if err != nil {
 		return err
 	}
-	app, err := deps.NewAppDeps(
-		deps.WithAuthService(infra),
-		deps.WithRideService(infra),
-	)
-	if err != nil {
-		return err
-	}
-
-	api, err := deps.NewApiDeps(
-		deps.WithRideApi(app, config),
-	)
-	if err != nil {
-		return err
-	}
+	defer container.Close()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -45,12 +28,12 @@ func RideRun(ctx context.Context, config config.Config) error {
 	g, gCtx := group.WithContext(ctx)
 
 	// Initialize WebSocket manager and ride event consumer
-	wsManager := api.RideApi.GetWebsocketManager()
+	wsManager := container.RideApi.GetWebsocketManager()
 
-	rideEventConsumer := app.RideService.NewRideEventConsumer()
+	rideEventConsumer := container.RideService.NewRideEventConsumer()
 	wsManager.WithWriteChannel(rideEventConsumer.WriteChannel())
 	rideEventConsumer.SetReadChannel(wsManager.ReadChannel())
-	rideEventConsumer.SetAuthService(app.AuthService)
+	rideEventConsumer.SetAuthService(container.AuthService)
 
 	// Start ride event consumer
 	g.Go(func() error {
@@ -67,7 +50,7 @@ func RideRun(ctx context.Context, config config.Config) error {
 	})
 
 	g.Go(func() error {
-		if err := api.RideApi.Start(); err != nil && err != http.ErrServerClosed {
+		if err := container.RideApi.Start(); err != nil && err != http.ErrServerClosed {
 			slog.Error("Ride API server error", slog.String("error", err.Error()))
 			return err
 		}
@@ -94,7 +77,7 @@ func RideRun(ctx context.Context, config config.Config) error {
 
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
-		err := api.RideApi.StopServer(ctxWithTimeout)
+		err := container.RideApi.StopServer(ctxWithTimeout)
 		if err != nil {
 			slog.Error("failed to stop Ride API server", slog.String("error", err.Error()))
 			return err
@@ -103,7 +86,7 @@ func RideRun(ctx context.Context, config config.Config) error {
 		return nil
 	})
 	g.Go(func()error{
-		app.RideService.StartTicker(gCtx)
+		container.RideService.StartTicker(gCtx)
 		return nil
 	})
 	if err := g.Wait(); err != nil {
