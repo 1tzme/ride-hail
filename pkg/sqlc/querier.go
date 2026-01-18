@@ -13,6 +13,7 @@ import (
 
 type Querier interface {
 	CancelRide(ctx context.Context, arg CancelRideParams) (CancelRideRow, error)
+	CancelRidesByTimeout(ctx context.Context) error
 	CreateCoordinate(ctx context.Context, arg CreateCoordinateParams) (Coordinate, error)
 	CreateCoordinateForDriver(ctx context.Context, arg CreateCoordinateForDriverParams) (Coordinate, error)
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)

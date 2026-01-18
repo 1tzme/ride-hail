@@ -90,6 +90,17 @@ returning
     cancelled_at,
     updated_at;
 
+
+-- name: CancelRidesByTimeout :exec
+UPDATE rides
+SET
+    status = 'CANCELLED',
+    cancellation_reason = 'TIMEOUT',
+    cancelled_at = NOW(),
+    updated_at = NOW()
+WHERE status = 'REQUESTED'
+  AND created_at < NOW() - INTERVAL '2 minutes';
+
 -- name: IncrementRideCounter :one
 INSERT INTO ride_counters (day, counter)
 VALUES (@date::date, 1)

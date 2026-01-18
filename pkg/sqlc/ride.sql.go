@@ -72,6 +72,22 @@ func (q *Queries) CancelRide(ctx context.Context, arg CancelRideParams) (CancelR
 	return i, err
 }
 
+const cancelRidesByTimeout = `-- name: CancelRidesByTimeout :exec
+UPDATE rides
+SET
+    status = 'CANCELLED',
+    cancellation_reason = 'TIMEOUT',
+    cancelled_at = NOW(),
+    updated_at = NOW()
+WHERE status = 'REQUESTED'
+  AND created_at < NOW() - INTERVAL '2 minutes'
+`
+
+func (q *Queries) CancelRidesByTimeout(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, cancelRidesByTimeout)
+	return err
+}
+
 const createCoordinate = `-- name: CreateCoordinate :one
 insert into coordinates (
     entity_id,

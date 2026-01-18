@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ride-hail/internal/shared/core"
+	"ride-hail/pkg/conc"
 	"ride-hail/pkg/geo"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
@@ -372,4 +373,11 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 		CancelledAt: cancelledAt,
 		Message:     "Ride cancelled successfully",
 	}, nil
+}
+
+func (s *RideService) StartTicker(ctx context.Context) {
+	ticker := conc.NewTicker()
+	ticker.Start(ctx, 10 * time.Second, func() {
+		s.queries.CancelRidesByTimeout(ctx)
+	})
 }

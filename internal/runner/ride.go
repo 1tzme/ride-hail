@@ -102,7 +102,10 @@ func RideRun(ctx context.Context, config config.Config) error {
 
 		return nil
 	})
-
+	g.Go(func()error{
+		app.RideService.StartTicker(gCtx)
+		return nil
+	})
 	if err := g.Wait(); err != nil {
 		return err
 	}
