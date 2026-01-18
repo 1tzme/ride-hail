@@ -50,3 +50,13 @@ func Int4ToInt32(i pgtype.Int4) int32 {
 	}
 	return i.Int32
 }
+func NumericToFloat(n pgtype.Numeric) float64 {
+	if !n.Valid {
+		return 0
+	}
+	f, err := n.Float64Value()
+	if err != nil {
+		return 0
+	}
+	return f.Float64
+}

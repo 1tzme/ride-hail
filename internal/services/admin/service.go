@@ -4,81 +4,75 @@ import (
 	"context"
 	"fmt"
 
+	"ride-hail/internal/services/admin/repository"
 	"ride-hail/pkg/sqlc"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AdminService struct {
+	// Legacy - to be removed
 	queries *sqlc.Queries
+	
+	// New repository-based architecture
+	adminRepo repository.AdminRepository
 }
 
 func NewAdminService(queries *sqlc.Queries) *AdminService {
 	return &AdminService{
-		queries: queries,
+		queries:   queries,
+		adminRepo: repository.NewAdminRepository(queries),
 	}
 }
 
 // GetSystemMetrics retrieves overall system statistics
 func (s *AdminService) GetSystemMetrics(ctx context.Context) (*SystemMetrics, error) {
 	// Query active rides
-	activeRides, err := s.queries.GetActiveRidesCount(ctx)
+	activeRides, err := s.adminRepo.GetActiveRidesCount(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active rides count: %w", err)
 	}
 
 	// Query available drivers
-	availableDrivers, err := s.queries.GetAvailableDriversCount(ctx)
+	availableDrivers, err := s.adminRepo.GetAvailableDriversCount(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get available drivers count: %w", err)
 	}
 
 	// Query busy drivers
-	busyDrivers, err := s.queries.GetBusyDriversCount(ctx)
+	busyDrivers, err := s.adminRepo.GetBusyDriversCount(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get busy drivers count: %w", err)
 	}
 
 	// Query today's rides count
-	todayRides, err := s.queries.GetTodayRidesCount(ctx)
+	todayRides, err := s.adminRepo.GetTodayRidesCount(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get today rides count: %w", err)
 	}
 
 	// Query today's revenue
-	todayRevenue, err := s.queries.GetTodayRevenue(ctx)
+	todayRevenue, err := s.adminRepo.GetTodayRevenue(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get today revenue: %w", err)
 	}
 
 	// Query average wait time
-	avgWaitTime, err := s.queries.GetAverageWaitTime(ctx)
+	avgWaitTime, err := s.adminRepo.GetAverageWaitTime(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get average wait time: %w", err)
 	}
 
 	// Query average ride duration
-	avgRideDuration, err := s.queries.GetAverageRideDuration(ctx)
+	avgRideDuration, err := s.adminRepo.GetAverageRideDuration(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get average ride duration: %w", err)
 	}
 
 	// Query cancellation rate
-	cancellationRate, err := s.queries.GetCancellationRate(ctx)
+	cancellationRate, err := s.adminRepo.GetCancellationRate(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get cancellation rate: %w", err)
-	}
-
-	// Convert types
-	revenueFloat := numericToFloat64(todayRevenue)
-	waitTimeFloat := numericToFloat64(avgWaitTime)
-	durationFloat := numericToFloat64(avgRideDuration)
-
-	var cancellationFloat float64
-	if cancellationRate != nil {
-		if val, ok := cancellationRate.(float64); ok {
-			cancellationFloat = val
-		}
 	}
 
 	metrics := &SystemMetrics{
@@ -86,10 +80,10 @@ func (s *AdminService) GetSystemMetrics(ctx context.Context) (*SystemMetrics, er
 		AvailableDrivers:       int(availableDrivers),
 		BusyDrivers:            int(busyDrivers),
 		TotalRidesToday:        int(todayRides),
-		TotalRevenueToday:      revenueFloat,
-		AverageWaitTimeMinutes: waitTimeFloat,
-		AverageRideDurationMin: durationFloat,
-		CancellationRate:       cancellationFloat,
+		TotalRevenueToday:      todayRevenue,
+		AverageWaitTimeMinutes: avgWaitTime,
+		AverageRideDurationMin: avgRideDuration,
+		CancellationRate:       cancellationRate,
 	}
 
 	return metrics, nil

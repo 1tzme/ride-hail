@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ride-hail/internal/services/ride/repository"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/geo"
 	"ride-hail/pkg/mq"
@@ -22,8 +23,16 @@ import (
 // type RideEventPublisher = mq.RideEventPublisher
 
 type RideService struct {
-	queries      *sqlc.Queries
-	db           *pgxpool.Pool
+	// Legacy - to be removed
+	queries *sqlc.Queries
+	db      *pgxpool.Pool
+
+	// New repository-based architecture
+	txRepo         repository.TransactionalRepository
+	rideRepo       repository.RideRepository
+	coordinateRepo repository.CoordinateRepository
+	rideEventRepo  repository.RideEventRepository
+
 	publisher    *mq.Publisher
 	consumer     *amqp091.Connection
 	stateMachine *RideStateMachine
@@ -31,11 +40,15 @@ type RideService struct {
 
 func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection) *RideService {
 	return &RideService{
-		db:           db,
-		queries:      queries,
-		publisher:    publisher,
-		consumer:     consumer,
-		stateMachine: &RideStateMachine{},
+		db:             db,
+		queries:        queries,
+		txRepo:         repository.NewTransactionalRepository(db),
+		rideRepo:       repository.NewRideRepository(queries),
+		coordinateRepo: repository.NewCoordinateRepository(queries),
+		rideEventRepo:  repository.NewRideEventRepository(queries),
+		publisher:      publisher,
+		consumer:       consumer,
+		stateMachine:   &RideStateMachine{},
 	}
 }
 
@@ -57,7 +70,7 @@ func (r *RideService) StartTicker(ctx context.Context) {
 			slog.Info("Ride timeout checker stopped")
 			return
 		case <-ticker.C:
-			if err := r.queries.CancelRidesByTimeout(ctx); err != nil {
+			if err := r.rideRepo.CancelTimedOut(ctx); err != nil {
 				slog.Error("Failed to cancel timed-out rides", slog.String("error", err.Error()))
 			}
 		}
@@ -117,74 +130,83 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 
 	fare := s.calculateFare(req.VehicleType, distanceKm, durationMin)
 
-	tx, err := s.db.Begin(ctx)
+	// Begin transaction using repository
+	tx, err := s.txRepo.BeginTx(ctx)
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
 	defer func() {
 		if err != nil {
 			tx.Rollback(ctx)
-		} else {
-			tx.Commit(ctx)
 		}
 	}()
 
-	qTx := s.queries.WithTx(tx)
+	// Get transaction-aware repositories
+	rideRepo := tx.RideRepository()
+	coordRepo := tx.CoordinateRepository()
+	eventRepo := tx.RideEventRepository()
 
-	counter, err := qTx.IncrementRideCounter(ctx, time.Now().UTC())
-	ride_number := s.generateRideNumber(time.Now().UTC(), int(counter.Counter))
-
+	// Increment counter
+	counter, err := rideRepo.IncrementRideCounter(ctx, time.Now().UTC())
 	if err != nil {
 		return CreateRideResponse{}, fmt.Errorf("failed to increment counter: %w", err)
 	}
 
+	ride_number := s.generateRideNumber(time.Now().UTC(), int(counter))
+
 	log.Printf("Passenger entity type: %s", core.UserRolePassenger.String())
 
-	pickup, err := qTx.CreateCoordinate(ctx, sqlc.CreateCoordinateParams{
+	// Create pickup coordinate
+	pickup, err := coordRepo.Create(ctx, repository.CreateCoordinateParams{
 		EntityID:   req.PassengerID,
 		EntityType: strings.ToLower(core.UserRolePassenger.String()),
 		Address:    req.PickupAddress,
-		Latitude:   sqlc.NumericFromFloat(req.PickupLat),
-		Longitude:  sqlc.NumericFromFloat(req.PickupLng),
+		Latitude:   req.PickupLat,
+		Longitude:  req.PickupLng,
 	})
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
 
-	destination, err := qTx.CreateCoordinate(ctx, sqlc.CreateCoordinateParams{
+	// Create destination coordinate
+	destination, err := coordRepo.Create(ctx, repository.CreateCoordinateParams{
 		EntityID:   req.PassengerID,
 		EntityType: strings.ToLower(core.UserRolePassenger.String()),
 		Address:    req.DestAddress,
-		Latitude:   sqlc.NumericFromFloat(req.DestLat),
-		Longitude:  sqlc.NumericFromFloat(req.DestLng),
+		Latitude:   req.DestLat,
+		Longitude:  req.DestLng,
 	})
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
 
-	ride, err := qTx.CreateRide(ctx, sqlc.CreateRideParams{
+	// Create ride
+	ride, err := rideRepo.Create(ctx, repository.CreateRideParams{
 		RideNumber:               ride_number,
 		PassengerID:              req.PassengerID,
-		VehicleType:              &req.VehicleType,
-		EstimatedFare:            sqlc.NumericFromFloat(fare),
+		VehicleType:              req.VehicleType,
+		EstimatedFare:            fare,
 		PickupCoordinateID:       pickup.ID,
 		DestinationCoordinateID:  destination.ID,
-		EstimatedDistanceKm:      sqlc.NumericFromFloat(distanceKm),
-		EstimatedDurationMinutes: sqlc.Int4FromInt32(int32(durationMin)),
+		EstimatedDistanceKm:      distanceKm,
+		EstimatedDurationMinutes: durationMin,
 	})
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
 
-	err = qTx.CreateRideEvent(ctx, sqlc.CreateRideEventParams{
+	// Create ride event
+	eventData := []byte(`{"status":"REQUESTED"}`)
+	err = eventRepo.Create(ctx, repository.CreateRideEventParams{
 		RideID:    ride.ID,
 		EventType: core.RideEventRequested.String(),
-		EventData: json.RawMessage(`{"status":"REQUESTED"}`),
+		EventData: eventData,
 	})
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
 
+	// Commit transaction
 	err = tx.Commit(ctx)
 	if err != nil {
 		return CreateRideResponse{}, err
@@ -227,6 +249,7 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		}
 	}
 
+	// Start timeout goroutine
 	go func(rideID uuid.UUID) {
 		// wait for 2 minutes
 		t := time.NewTimer(2 * time.Minute)
@@ -235,23 +258,24 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		case <-t.C:
 			// after timeout, check ride status
 			ctx2 := context.Background()
-			r, err := s.queries.GetRideByID(ctx2, rideID)
+			r, err := s.rideRepo.GetByID(ctx2, rideID)
 			if err != nil {
 				fmt.Printf("Warning: timeout check failed to get ride %s: %v\n", rideID.String(), err)
 				return
 			}
 			if r.Status != nil && *r.Status == "REQUESTED" {
 				reason := "NO_DRIVERS_AVAILABLE"
-				cancelledRide, cerr := s.queries.CancelRide(ctx2, sqlc.CancelRideParams{ID: rideID, CancellationReason: &reason})
+				cancelledRide, cerr := s.rideRepo.Cancel(ctx2, rideID, reason)
 				if cerr != nil {
 					fmt.Printf("Warning: failed to cancel ride %s after timeout: %v\n", rideID.String(), cerr)
 					return
 				}
 				// record cancellation event
-				_ = s.queries.CreateRideEvent(ctx2, sqlc.CreateRideEventParams{
+				eventData := []byte(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason))
+				_ = s.rideEventRepo.Create(ctx2, repository.CreateRideEventParams{
 					RideID:    rideID,
 					EventType: core.RideEventCancelled.String(),
-					EventData: json.RawMessage(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason)),
+					EventData: eventData,
 				})
 				// publish cancelled status
 				if s.publisher != nil {
@@ -292,7 +316,7 @@ func (s *RideService) generateRideNumber(date time.Time, counter int) string {
 
 func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passengerID uuid.UUID, reason string) (CancelRideResponse, error) {
 	// First, validate that the ride exists and belongs to the passenger
-	ride, err := s.queries.GetRideByID(ctx, rideID)
+	ride, err := s.rideRepo.GetByID(ctx, rideID)
 	if err != nil {
 		return CancelRideResponse{}, fmt.Errorf("ride not found: %w", err)
 	}
@@ -313,34 +337,31 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 	}
 
 	// Begin transaction
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.txRepo.BeginTx(ctx)
 	if err != nil {
 		return CancelRideResponse{}, err
 	}
 	defer func() {
 		if err != nil {
 			tx.Rollback(ctx)
-		} else {
-			tx.Commit(ctx)
 		}
 	}()
 
-	qTx := s.queries.WithTx(tx)
-
-	// Update ride status to CANCELLED
-	cancelledRide, err := qTx.CancelRide(ctx, sqlc.CancelRideParams{
-		ID:                 rideID,
-		CancellationReason: &reason,
-	})
+	rideRepo := tx.RideRepository()
+	eventRepo := tx.RideEventRepository()
+	
+	// Update ride status to CANCELLED using repository
+	cancelledRide, err := rideRepo.Cancel(ctx, rideID, reason)
 	if err != nil {
 		return CancelRideResponse{}, fmt.Errorf("failed to cancel ride: %w", err)
 	}
 
 	// Record cancellation event
-	err = qTx.CreateRideEvent(ctx, sqlc.CreateRideEventParams{
+	eventData := []byte(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason))
+	err = eventRepo.Create(ctx, repository.CreateRideEventParams{
 		RideID:    rideID,
 		EventType: core.RideEventCancelled.String(),
-		EventData: json.RawMessage(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason)),
+		EventData: eventData,
 	})
 	if err != nil {
 		return CancelRideResponse{}, fmt.Errorf("failed to create ride event: %w", err)
@@ -348,7 +369,8 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 
 	// If ride had a driver, return driver to AVAILABLE status
 	if ride.DriverID != nil && !ride.DriverID.IsZero() {
-		err = qTx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
+		// Use legacy queries for driver status update - will be refactored later
+		err = s.queries.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
 			Status: core.DriverStatusAvailable.String(),
 			ID:     *ride.DriverID,
 		})
@@ -413,7 +435,7 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 // UpdateRideStatusValidated updates ride status with state machine validation
 func (s *RideService) UpdateRideStatusValidated(ctx context.Context, rideID uuid.UUID, newStatus core.RideStatus) error {
 	// Get current ride state
-	ride, err := s.queries.GetRideByID(ctx, rideID)
+	ride, err := s.rideRepo.GetByID(ctx, rideID)
 	if err != nil {
 		return fmt.Errorf("failed to get ride: %w", err)
 	}
@@ -436,16 +458,13 @@ func (s *RideService) UpdateRideStatusValidated(ctx context.Context, rideID uuid
 
 	// Perform the update
 	newStatusStr := newStatus.String()
-	return s.queries.UpdateRideStatus(ctx, sqlc.UpdateRideStatusParams{
-		Status: &newStatusStr,
-		ID:     rideID,
-	})
+	return s.rideRepo.UpdateStatus(ctx, rideID, newStatusStr)
 }
 
 // UpdateRideDriverValidated updates ride driver and status with state machine validation
 func (s *RideService) UpdateRideDriverValidated(ctx context.Context, rideID uuid.UUID, driverID uuid.UUID, newStatus core.RideStatus) error {
 	// Get current ride state
-	ride, err := s.queries.GetRideByID(ctx, rideID)
+	ride, err := s.rideRepo.GetByID(ctx, rideID)
 	if err != nil {
 		return fmt.Errorf("failed to get ride: %w", err)
 	}
@@ -468,9 +487,5 @@ func (s *RideService) UpdateRideDriverValidated(ctx context.Context, rideID uuid
 
 	// Perform the update
 	newStatusStr := newStatus.String()
-	return s.queries.UpdateRideDriver(ctx, sqlc.UpdateRideDriverParams{
-		ID:       rideID,
-		DriverID: &driverID,
-		Status:   &newStatusStr,
-	})
+	return s.rideRepo.UpdateDriver(ctx, rideID, driverID, newStatusStr)
 }

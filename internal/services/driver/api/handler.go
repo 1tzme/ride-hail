@@ -7,6 +7,7 @@ import (
 	"ride-hail/internal/auth"
 	"ride-hail/internal/services/driver"
 	"ride-hail/internal/services/driver/domain"
+	"ride-hail/internal/services/driver/infrastructure"
 	"ride-hail/internal/shared/core"
 	appErrors "ride-hail/internal/shared/errors"
 	"ride-hail/internal/shared/httputil"
@@ -17,14 +18,17 @@ import (
 type handler struct {
 	service   *driver.DriverService
 	auth      *auth.AuthService
-	wsManager *ws.Manager
+	wsService infrastructure.WebSocketService
+	wsManager *ws.Manager // Deprecated: use wsService instead
 }
 
 func newHandler(service *driver.DriverService, authService *auth.AuthService, wsManager *ws.Manager) *handler {
+	wsService := infrastructure.NewWebSocketService()
 	return &handler{
 		service:   service,
 		auth:      authService,
-		wsManager: wsManager,
+		wsService: wsService,
+		wsManager: wsManager, // Keep for backward compatibility temporarily
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"ride-hail/internal/auth"
+	"ride-hail/internal/services/ride/infrastructure"
 	"ride-hail/internal/shared/core"
 	"ride-hail/internal/shared/httputil"
 	"ride-hail/pkg/uuid"
@@ -13,16 +14,19 @@ import (
 )
 
 type handler struct {
-	service *RideService
-	manager *ws.Manager
-	auth    *auth.AuthService
+	service   *RideService
+	wsService infrastructure.WebSocketService
+	manager   *ws.Manager // Deprecated: use wsService instead
+	auth      *auth.AuthService
 }
 
 func newHandler(service *RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
+	wsService := infrastructure.NewWebSocketService()
 	return &handler{
-		service: service,
-		manager: manager,
-		auth:    auth,
+		service:   service,
+		wsService: wsService,
+		manager:   manager, // Keep for backward compatibility temporarily
+		auth:      auth,
 	}
 }
 
