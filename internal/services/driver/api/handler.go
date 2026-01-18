@@ -210,16 +210,13 @@ func (h *handler) offline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.Offline(r.Context(), driverID); err != nil {
+	response, err := h.service.Offline(r.Context(), driverID)
+	if err != nil {
 		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
 		return
 	}
 
-	writeJSON(w, http.StatusOK, domain.OfflineResponse{
-		Status:    core.DriverStatusOffline.String(),
-		SessionID: uuid.Nil,
-		Message:   "You are now offline",
-	})
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (h *handler) location(w http.ResponseWriter, r *http.Request) {
@@ -264,7 +261,6 @@ func (h *handler) location(w http.ResponseWriter, r *http.Request) {
 	}
 	input.DriverID = driverID
 	id, err := h.service.Location(r.Context(), input)
-
 	if err != nil {
 		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
 		return

@@ -299,8 +299,8 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 	location, locErr := qtx.GetDriverCurrentLocation(ctx, driverUUID)
 	if locErr == nil {
 		resp.DriverLocation = &driverLocationPayload{
-			Lat: numericToFloat(location.Latitude),
-			Lng: numericToFloat(location.Longitude),
+			Lat: NumericToFloat(location.Latitude),
+			Lng: NumericToFloat(location.Longitude),
 		}
 	}
 
@@ -439,7 +439,7 @@ type driverStatusPayload struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
-func numericToFloat(n pgtype.Numeric) float64 {
+func NumericToFloat(n pgtype.Numeric) float64 {
 	floatVal, err := n.Float64Value()
 	if err != nil {
 		return 0
