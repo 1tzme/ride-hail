@@ -13,6 +13,13 @@ type logCtx struct {
 	action    string
 	service   string
 	hostname  string
+	userID    string
+}
+
+func WithUserID(ctx context.Context, userID string) context.Context {
+	c := getOrCreateLogCtx(ctx)
+	c.userID = userID
+	return context.WithValue(ctx, ctxLoggerKey, c)
 }
 
 func WithRequestID(ctx context.Context, requestID string) context.Context {

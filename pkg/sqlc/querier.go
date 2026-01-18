@@ -46,7 +46,7 @@ type Querier interface {
 	UpdateDriverRide(ctx context.Context, id uuid.UUID) error
 	UpdateDriverStats(ctx context.Context, arg UpdateDriverStatsParams) error
 	UpdateDriverStatus(ctx context.Context, arg UpdateDriverStatusParams) error
-	UpdateRideCompleted(ctx context.Context, arg UpdateRideCompletedParams) (Ride, error)
+	UpdateRideCompleted(ctx context.Context, arg UpdateRideCompletedParams) error
 	UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) error
 	UpdateRideStarted(ctx context.Context, id uuid.UUID) error
 	UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) error

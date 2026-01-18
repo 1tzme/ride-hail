@@ -8,8 +8,9 @@ package sqlc
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"ride-hail/pkg/uuid"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createCoordinateForDriver = `-- name: CreateCoordinateForDriver :one
@@ -64,33 +65,34 @@ func (q *Queries) CreateCoordinateForDriver(ctx context.Context, arg CreateCoord
 }
 
 const createDriver = `-- name: CreateDriver :one
-INSERT INTO drivers (
-    id,
-    license_number,
-    vehicle_type,
-    vehicle_attrs,
-    status,
-    is_verified,
-    rating,
-    total_rides,
-    total_earnings,
-    created_at,
-    updated_at
-)
+INSERT INTO
+    drivers (
+        id,
+        license_number,
+        vehicle_type,
+        vehicle_attrs,
+        status,
+        is_verified,
+        rating,
+        total_rides,
+        total_earnings,
+        created_at,
+        updated_at
+    )
 VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6,
-    5.0,
-    0,
-    0,
-    NOW(),
-    NOW()
-)
-RETURNING 
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6,
+        5.0,
+        0,
+        0,
+        NOW(),
+        NOW()
+    )
+RETURNING
     id,
     created_at,
     updated_at,
@@ -180,7 +182,10 @@ VALUES (
         $4,
         $5,
         $6,
-        $7,
+        NULLIF(
+            $7::uuid,
+            '00000000-0000-0000-0000-000000000000'::uuid
+        ),
         NOW()
     )
 `
@@ -192,7 +197,7 @@ type CreateLocationHistoryParams struct {
 	AccuracyMeters pgtype.Numeric
 	SpeedKmh       pgtype.Numeric
 	HeadingDegrees pgtype.Numeric
-	RideID         uuid.UUID
+	Rideid         uuid.UUID
 }
 
 func (q *Queries) CreateLocationHistory(ctx context.Context, arg CreateLocationHistoryParams) error {
@@ -203,7 +208,7 @@ func (q *Queries) CreateLocationHistory(ctx context.Context, arg CreateLocationH
 		arg.AccuracyMeters,
 		arg.SpeedKmh,
 		arg.HeadingDegrees,
-		arg.RideID,
+		arg.Rideid,
 	)
 	return err
 }
@@ -421,7 +426,7 @@ func (q *Queries) GetCurrentDriverSession(ctx context.Context, driverID uuid.UUI
 }
 
 const getDriverByID = `-- name: GetDriverByID :one
-SELECT 
+SELECT
     id,
     created_at,
     updated_at,
@@ -434,7 +439,8 @@ SELECT
     status,
     is_verified
 FROM drivers
-WHERE id = $1
+WHERE
+    id = $1
 `
 
 func (q *Queries) GetDriverByID(ctx context.Context, id uuid.UUID) (Driver, error) {
@@ -542,7 +548,7 @@ func (q *Queries) UpdateDriverStatus(ctx context.Context, arg UpdateDriverStatus
 	return err
 }
 
-const updateRideCompleted = `-- name: UpdateRideCompleted :one
+const updateRideCompleted = `-- name: UpdateRideCompleted :exec
 UPDATE rides
 SET
     status = 'COMPLETED',
@@ -551,8 +557,6 @@ SET
     updated_at = NOW()
 WHERE
     id = $1
-RETURNING
-    id, created_at, updated_at, ride_number, passenger_id, driver_id, vehicle_type, status, estimated_distance_km, estimated_duration_minutes, priority, requested_at, matched_at, arrived_at, started_at, completed_at, cancelled_at, cancellation_reason, estimated_fare, final_fare, pickup_coordinate_id, destination_coordinate_id
 `
 
 type UpdateRideCompletedParams struct {
@@ -560,34 +564,9 @@ type UpdateRideCompletedParams struct {
 	FinalFare pgtype.Numeric
 }
 
-func (q *Queries) UpdateRideCompleted(ctx context.Context, arg UpdateRideCompletedParams) (Ride, error) {
-	row := q.db.QueryRow(ctx, updateRideCompleted, arg.ID, arg.FinalFare)
-	var i Ride
-	err := row.Scan(
-		&i.ID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.RideNumber,
-		&i.PassengerID,
-		&i.DriverID,
-		&i.VehicleType,
-		&i.Status,
-		&i.EstimatedDistanceKm,
-		&i.EstimatedDurationMinutes,
-		&i.Priority,
-		&i.RequestedAt,
-		&i.MatchedAt,
-		&i.ArrivedAt,
-		&i.StartedAt,
-		&i.CompletedAt,
-		&i.CancelledAt,
-		&i.CancellationReason,
-		&i.EstimatedFare,
-		&i.FinalFare,
-		&i.PickupCoordinateID,
-		&i.DestinationCoordinateID,
-	)
-	return i, err
+func (q *Queries) UpdateRideCompleted(ctx context.Context, arg UpdateRideCompletedParams) error {
+	_, err := q.db.Exec(ctx, updateRideCompleted, arg.ID, arg.FinalFare)
+	return err
 }
 
 const updateRideMatched = `-- name: UpdateRideMatched :exec

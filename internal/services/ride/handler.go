@@ -61,6 +61,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ride, err := h.service.CreateRide(r.Context(), inputCreateRide)
+
 	if err != nil {
 		http.Error(w, "failed to create ride: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -68,6 +69,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
+
 	bytes, _ := json.Marshal(ride)
 
 	w.Write(bytes)
@@ -146,7 +148,15 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
-	h.manager.ServeWS(w, r)
+	idStr := r.PathValue("id")
+	id, err := uuid.FromString(idStr)
+	if err != nil {
+		http.Error(w, "invalid id", http.StatusBadRequest)
+		return
+	}
+
+
+	h.manager.ServeWS(w, r,id)
 }
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {

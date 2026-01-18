@@ -30,6 +30,8 @@ type MatchingService struct {
 	wsWriteCh chan ws.WriteToWs
 	wg        sync.WaitGroup
 	closed    atomic.Bool
+	mu 	  sync.Mutex
+	offeredDrivers map[string]bool
 }
 
 func NewMatchingService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection) *MatchingService {
@@ -40,6 +42,7 @@ func NewMatchingService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.P
 		consumer:  consumer,
 		wsWriteCh: make(chan ws.WriteToWs),
 		closed:    atomic.Bool{},
+		offeredDrivers: make(map[string]bool),
 	}
 
 }
@@ -76,6 +79,7 @@ func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
 	}
 
 	msgs, err := ch.Consume("ride_requests", "", false, false, false, false, nil)
+
 	if err != nil {
 		return err
 	}
@@ -90,9 +94,11 @@ func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
 			defer wg.Done()
 			for msg := range workers {
 				if err := s.handleRideRequest(ctx, msg); err != nil {
+					slog.Error("failed to handle ride request", slog.String("error", err.Error()), slog.String("ride_id", string(msg.Body)))
 					_ = msg.Nack(false, true)
 					continue
 				}
+				slog.Debug("ride request processed", slog.String("ride_id", string(msg.Body)))
 
 				_ = msg.Ack(false)
 			}
@@ -115,6 +121,7 @@ func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
 		}
 	}
 }
+
 func (s *MatchingService) listenWs(ctx context.Context) error {
 	if s.wsReadCh == nil {
 		return errors.New("ws read channel not configured")
@@ -135,11 +142,11 @@ func (s *MatchingService) listenWs(ctx context.Context) error {
 }
 
 func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Delivery) error {
+	slog.Debug("sdf")
 	var req rideRequestPayload
 	if err := json.Unmarshal(msg.Body, &req); err != nil {
 		return err
 	}
-
 	if req.RideID == "" {
 		return errors.New("ride_id is required")
 	}
@@ -163,11 +170,21 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		Column4:       req.MaxDistanceKm,
 		Limit:         10,
 	})
+	slog.Debug("Nearby drivers found", slog.String("ride_id", req.RideID), slog.Int("count", len(nearbyDrivers)))
 	if err != nil {
 		return err
 	}
 
+
 	for _, driver := range nearbyDrivers {
+		s.mu.Lock()
+		if s.offeredDrivers[driver.ID.String()] {
+			s.mu.Unlock()
+			continue
+		}
+		s.offeredDrivers[driver.ID.String()] = true
+		s.mu.Unlock()
+
 		offerID := uuid.New().String()
 		expiresAt := time.Now().UTC().Add(time.Duration(req.TimeoutSeconds) * time.Second)
 		distanceKm := float64(driver.DistanceKm)
@@ -203,7 +220,6 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 			ConsumerID: driver.ID,
 		}
 	}
-
 	return nil
 }
 
@@ -225,7 +241,16 @@ func (s *MatchingService) handleWsRequest(ctx context.Context, msg ws.ReadFromWs
 		if resp.Accepted {
 			return s.Accept(ctx, msg.ProducerID.String(), resp.RideID)
 		}
-		return s.Reject(ctx, msg.ProducerID.String(), resp.RideID)
+		err := s.Reject(ctx, msg.ProducerID.String(), resp.RideID)
+		if err != nil {
+			return err
+		}
+
+		s.mu.Lock()
+		delete(s.offeredDrivers, msg.ProducerID.String())
+		s.mu.Unlock()
+
+		return nil
 	default:
 		return fmt.Errorf("unsupported ws message type: %s", envelope.Type)
 	}
@@ -392,7 +417,6 @@ type rideOfferLocation struct {
 
 type rideResponsePayload struct {
 	Type     string `json:"type"`
-	OfferID  string `json:"offer_id"`
 	RideID   string `json:"ride_id"`
 	Accepted bool   `json:"accepted"`
 }

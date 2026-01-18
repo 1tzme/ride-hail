@@ -46,6 +46,25 @@ type RideRate struct {
 	PerMin float64
 }
 
+type rideRequestPayload struct {
+	RideID                   string              `json:"ride_id"`
+	RideNumber               string              `json:"ride_number"`
+	PickupLocation           rideRequestLocation `json:"pickup_location"`
+	DestinationLocation      rideRequestLocation `json:"destination_location"`
+	RideType                 string              `json:"ride_type"`
+	EstimatedFare            float64             `json:"estimated_fare"`
+	EstimatedDurationMinutes int                 `json:"estimated_duration_minutes"`
+	MaxDistanceKm            float64             `json:"max_distance_km"`
+	TimeoutSeconds           int                 `json:"timeout_seconds"`
+	CorrelationID            string              `json:"correlation_id"`
+}
+
+type rideRequestLocation struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Address string  `json:"address"`
+}
+
 var Rates = map[string]RideRate{
 	"ECONOMY": {500, 100, 50},
 	"PREMIUM": {800, 120, 60},
@@ -60,12 +79,12 @@ func (r *RideService) calculateFare(rideType string, km float64, minutes int) fl
 }
 
 type CreateRideResponse struct {
-	RideID                   uuid.UUID `json:"ride_id"`
-	RideNumber               string    `json:"ride_number"`
-	Status                   string    `json:"status"`
-	EstimatedFare            float64   `json:"estimated_fare"`
-	EstimatedDurationMinutes int       `json:"estimated_duration_minutes"`
-	EstimatedDistanceKm      float64   `json:"estimated_distance_km"`
+	RideID                   string  `json:"ride_id"`
+	RideNumber               string  `json:"ride_number"`
+	Status                   string  `json:"status"`
+	EstimatedFare            float64 `json:"estimated_fare"`
+	EstimatedDurationMinutes int     `json:"estimated_duration_minutes"`
+	EstimatedDistanceKm      float64 `json:"estimated_distance_km"`
 }
 
 func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (CreateRideResponse, error) {
@@ -147,27 +166,42 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		return CreateRideResponse{}, err
 	}
 
-	// // Publish ride request event to RabbitMQ for driver matching
-	// if s.publisher != nil {
-	// 	rideRequestMsg := map[string]interface{}{
-	// 		"ride_id":        ride.ID.String(),
-	// 		"ride_number":    ride.RideNumber,
-	// 		"passenger_id":   req.PassengerID.String(),
-	// 		"vehicle_type":   req.VehicleType,
-	// 		"pickup_lat":     req.PickupLat,
-	// 		"pickup_lng":     req.PickupLng,
-	// 		"pickup_addr":    req.PickupAddress,
-	// 		"dest_lat":       req.DestLat,
-	// 		"dest_lng":       req.DestLng,
-	// 		"dest_addr":      req.DestAddress,
-	// 		"estimated_fare": fare,
-	// 		"requested_at":   time.Now().UTC(),
-	// 	}
-	// 	if pubErr := s.publisher.PublishRideRequest(ctx, req.VehicleType, rideRequestMsg); pubErr != nil {
-	// 		// Log error but don't fail the request - ride is already created
-	// 		fmt.Printf("Warning: failed to publish ride request event: %v\n", pubErr)
-	// 	}
-	// }
+	// Publish ride request event to RabbitMQ for driver matching
+	if s.publisher != nil {
+		payload := rideRequestPayload{
+			RideID:     ride.ID.String(),
+			RideNumber: ride.RideNumber,
+			PickupLocation: rideRequestLocation{
+				Lat:     req.PickupLat,
+				Lng:     req.PickupLng,
+				Address: req.PickupAddress,
+			},
+			DestinationLocation: rideRequestLocation{
+				Lat:     req.DestLat,
+				Lng:     req.DestLng,
+				Address: req.DestAddress,
+			},
+			RideType:                 req.VehicleType,
+			EstimatedFare:            fare,
+			EstimatedDurationMinutes: durationMin,
+			MaxDistanceKm:            5,
+			TimeoutSeconds:           30,
+			CorrelationID:            uuid.New().String(),
+		}
+		body, mErr := json.Marshal(payload)
+		if mErr != nil {
+			log.Printf("Warning: failed to marshal ride request payload: %v", mErr)
+		} else if pubErr := s.publisher.Publish(ctx, mq.PublishArgs{
+			Exchange: "ride_topic",
+			RouteKey: fmt.Sprintf("ride.request.%s", req.VehicleType),
+			Message: amqp091.Publishing{
+				ContentType: "application/json",
+				Body:        body,
+			},
+		}); pubErr != nil {
+			log.Printf("Warning: failed to publish ride request event: %v", pubErr)
+		}
+	}
 
 	// 	// Start a 2-minute timeout to cancel the ride if still REQUESTED
 	// 	// Runs asynchronously; best-effort cleanup and notification
@@ -219,7 +253,7 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 	// 	}(ride.ID)
 
 	return CreateRideResponse{
-		RideID:                   ride.ID,
+		RideID:                   ride.ID.String(),
 		RideNumber:               ride.RideNumber,
 		Status:                   *ride.Status,
 		EstimatedFare:            fare,
@@ -296,22 +330,36 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 		return CancelRideResponse{}, err
 	}
 
-	// // Publish ride cancelled event to RabbitMQ
-	// if s.publisher != nil {
-	// 	cancelledMsg := map[string]interface{}{
-	// 		"ride_id":         rideID.String(),
-	// 		"ride_number":     cancelledRide.RideNumber,
-	// 		"passenger_id":    passengerID.String(),
-	// 		"status":          "CANCELLED",
-	// 		"reason":          reason,
-	// 		"cancelled_at":    time.Now().UTC(),
-	// 		"previous_status": *ride.Status,
-	// 	}
-	// 	if pubErr := s.publisher.PublishRideStatus(ctx, "CANCELLED", cancelledMsg); pubErr != nil {
-	// 		// Log error but don't fail the request - ride is already cancelled
-	// 		fmt.Printf("Warning: failed to publish ride cancelled event: %v\n", pubErr)
-	// 	}
-	// }
+	// Publish ride cancelled event to RabbitMQ
+	if s.publisher != nil {
+		cancelledMsg := map[string]interface{}{
+			"ride_id":      rideID.String(),
+			"ride_number":  cancelledRide.RideNumber,
+			"passenger_id": passengerID.String(),
+			"status":       "CANCELLED",
+			"reason":       reason,
+			"cancelled_at": time.Now().UTC(),
+			"previous_status": func() string {
+				if ride.Status != nil {
+					return *ride.Status
+				}
+				return ""
+			}(),
+		}
+		body, mErr := json.Marshal(cancelledMsg)
+		if mErr != nil {
+			log.Printf("Warning: failed to marshal ride cancelled payload: %v", mErr)
+		} else if pubErr := s.publisher.Publish(ctx, mq.PublishArgs{
+			Exchange: "ride_topic",
+			RouteKey: "ride.status.CANCELLED",
+			Message: amqp091.Publishing{
+				ContentType: "application/json",
+				Body:        body,
+			},
+		}); pubErr != nil {
+			log.Printf("Warning: failed to publish ride cancelled event: %v", pubErr)
+		}
+	}
 
 	var cancelledAt time.Time
 	if cancelledRide.CancelledAt != nil {

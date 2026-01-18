@@ -123,7 +123,10 @@ VALUES (
         $4,
         $5,
         $6,
-        $7,
+        NULLIF(
+            @ RideID::uuid,
+            '00000000-0000-0000-0000-000000000000'::uuid
+        ),
         NOW()
     );
 
@@ -184,7 +187,7 @@ SET
 WHERE
     id = $1;
 
--- name: UpdateRideCompleted :one
+-- name: UpdateRideCompleted :exec
 UPDATE rides
 SET
     status = 'COMPLETED',
@@ -192,9 +195,7 @@ SET
     final_fare = $2,
     updated_at = NOW()
 WHERE
-    id = $1
-RETURNING
-    *;
+    id = $1;
 
 -- name: UpdateDriverStats :exec
 UPDATE drivers
@@ -214,33 +215,34 @@ WHERE
     id = $1;
 
 -- name: CreateDriver :one
-INSERT INTO drivers (
-    id,
-    license_number,
-    vehicle_type,
-    vehicle_attrs,
-    status,
-    is_verified,
-    rating,
-    total_rides,
-    total_earnings,
-    created_at,
-    updated_at
-)
+INSERT INTO
+    drivers (
+        id,
+        license_number,
+        vehicle_type,
+        vehicle_attrs,
+        status,
+        is_verified,
+        rating,
+        total_rides,
+        total_earnings,
+        created_at,
+        updated_at
+    )
 VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6,
-    5.0,
-    0,
-    0,
-    NOW(),
-    NOW()
-)
-RETURNING 
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6,
+        5.0,
+        0,
+        0,
+        NOW(),
+        NOW()
+    )
+RETURNING
     id,
     created_at,
     updated_at,
@@ -254,7 +256,7 @@ RETURNING
     is_verified;
 
 -- name: GetDriverByID :one
-SELECT 
+SELECT
     id,
     created_at,
     updated_at,
@@ -267,4 +269,5 @@ SELECT
     status,
     is_verified
 FROM drivers
-WHERE id = $1;
+WHERE
+    id = $1;

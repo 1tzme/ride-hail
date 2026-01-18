@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/services/driver/specification"
 	"ride-hail/internal/services/ride"
 	"ride-hail/internal/shared/core"
+	"ride-hail/internal/shared/events"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
@@ -112,13 +114,13 @@ func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) error {
 	return err
 }
 
-func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdateRequest) error {
+func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdateRequest) (id uuid.UUID, err error) {
 	if err := s.spec.UpdateLocation(ctx, args); err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	defer func() {
 		if err != nil {
@@ -130,13 +132,13 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	qtx := s.queries.WithTx(tx)
 	err = moveLocationToHistory(ctx, qtx, args)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
-	err = createCoordinatesRecord(ctx, qtx, args)
+	id, err = createCoordinatesRecord(ctx, qtx, args)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
-	return nil
+	return id, nil
 }
 
 func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInput) error {
@@ -154,23 +156,28 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 			tx.Commit(ctx)
 		}
 	}()
+
 	qtx := s.queries.WithTx(tx)
 	err = UpdateDriverStatus(ctx, qtx, args.DriverID, core.DriverStatusBusy)
 	if err != nil {
 		return err
 	}
+
 	err = qtx.UpdateRideStarted(ctx, args.RideID)
 	if err != nil {
 		return err
 	}
 
 	now := time.Now().UTC()
+	slog.Debug("Driver starting ride", slog.String("ride_id", args.RideID.String()), slog.String("driver_id", args.DriverID.String()), slog.Float64("latitude", args.Latitude), slog.Float64("longitude", args.Longitude))
 
-	rideStartedEvent := domain.RideStartedEvent{
+	rideStartedEvent := events.RideStartedEvent{
 		RideID:    args.RideID,
 		DriverID:  args.DriverID,
 		Timestamp: now,
 	}
+	slog.Debug("Publishing ride started event", slog.Any("event", rideStartedEvent))
+
 	err = s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
 		RouteKey: fmt.Sprintf("ride.status.%s", core.RideStatusInProgress.String()),
@@ -179,17 +186,20 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 			Body:        rideStartedEvent.Payload(),
 		},
 	})
+
 	if err != nil {
 		return err
 	}
+	slog.Debug("Published ride started event", slog.Any("event", rideStartedEvent))
 
-	driverStatusEvent := domain.RideStatusChangedEvent{
+	driverStatusEvent := events.RideStatusChangedEvent{
 		RideID:    args.RideID,
 		OldStatus: core.DriverStatusAvailable.String(),
 		NewStatus: core.DriverStatusBusy.String(),
 		DriverID:  &args.DriverID,
 		Timestamp: now,
 	}
+	slog.Debug("Publishing driver status change event", slog.Any("event", driverStatusEvent))
 	err = s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
 		RouteKey: fmt.Sprintf("driver.status.%s", args.DriverID.String()),
@@ -198,6 +208,7 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 			Body:        driverStatusEvent.Payload(),
 		},
 	})
+
 	if err != nil {
 		return err
 	}
@@ -243,7 +254,7 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 		return err
 	}
 
-	_, err = completeRide(ctx, qtx, args.RideID, finalFare)
+	err = completeRide(ctx, qtx, args.RideID, finalFare)
 	if err != nil {
 		return err
 	}
@@ -268,7 +279,7 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 		return sessionErr
 	}
 
-	rideCompletedEvent := domain.RideCompletedEvent{
+	rideCompletedEvent := events.RideCompletedEvent{
 		RideID:    args.RideID,
 		DriverID:  args.DriverID,
 		FinalFare: finalFare,
@@ -286,7 +297,7 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 		return err
 	}
 
-	driverStatusEvent := domain.RideStatusChangedEvent{
+	driverStatusEvent := events.RideStatusChangedEvent{
 		RideID:    args.RideID,
 		OldStatus: core.DriverStatusBusy.String(),
 		NewStatus: core.DriverStatusAvailable.String(),

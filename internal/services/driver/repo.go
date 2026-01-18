@@ -39,18 +39,18 @@ func createSession(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) (u
 	return session.ID, nil
 }
 
-func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) error {
-	_, err := qtx.CreateCoordinateForDriver(ctx, sqlc.CreateCoordinateForDriverParams{
+func createCoordinatesRecord(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) (id uuid.UUID, err error) {
+	coordinate, err := qtx.CreateCoordinateForDriver(ctx, sqlc.CreateCoordinateForDriverParams{
 		EntityID:  args.DriverID,
 		Address:   "",
 		Latitude:  sqlc.NumericFromFloat(args.Latitude),
 		Longitude: sqlc.NumericFromFloat(args.Longitude),
 	})
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
-	return err
+	return coordinate.ID, nil
 }
 
 func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.LocationUpdateRequest) error {
@@ -58,14 +58,9 @@ func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.Lo
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
-
-	if err != nil {
-		return err
-	}
-
-	rideID := uuid.Nil
+	rideId := uuid.Nil
 	if args.RideID != nil {
-		rideID = *args.RideID
+		rideId = *args.RideID
 	}
 
 	err = qtx.CreateLocationHistory(ctx, sqlc.CreateLocationHistoryParams{
@@ -75,7 +70,7 @@ func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.Lo
 		AccuracyMeters: sqlc.NumericFromFloat(args.AccuracyMeters),
 		SpeedKmh:       sqlc.NumericFromFloat(args.SpeedKmh),
 		HeadingDegrees: sqlc.NumericFromFloat(args.HeadingDegrees),
-		RideID:         rideID,
+		Rideid:         rideId,
 	})
 
 	return err
@@ -90,7 +85,7 @@ func UpdateDriverStatus(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUI
 	return err
 }
 
-func completeRide(ctx context.Context, qtx sqlc.Querier, rideID uuid.UUID, finalFare float64) (sqlc.Ride, error) {
+func completeRide(ctx context.Context, qtx sqlc.Querier, rideID uuid.UUID, finalFare float64) error {
 	return qtx.UpdateRideCompleted(ctx, sqlc.UpdateRideCompletedParams{
 		ID:        rideID,
 		FinalFare: sqlc.NumericFromFloat(finalFare),

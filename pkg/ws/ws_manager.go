@@ -8,7 +8,6 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"ride-hail/internal/middleware"
 	"ride-hail/pkg/uuid"
 )
 
@@ -52,23 +51,19 @@ func (m *Manager) removeClient(c uuid.UUID) {
 	delete(m.clients, c)
 }
 
-func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
+func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request,id uuid.UUID) {
+
 	conn, err := upgrader.Upgrade(w, r, nil)
+
+
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte("failed to upgrade connection"))
+		slog.Warn("WebSocket upgrade failed", "client_id", id.String(), "error", err)
 		return
 	}
 
-	claims, ok := middleware.GetUserFromContext(r.Context())
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte("unauthorized"))
-		return
-	}
-	slog.Info("WebSocket connection established", "client_id", claims.UserID)
+	slog.Info("WebSocket connection established", "client_id", id.String())
 
-	client := NewClient(claims.UserID, conn, m)
+	client := NewClient(id, conn, m)
 	m.addClient(client)
 	m.wg.Add(3)
 	go func() {
@@ -130,7 +125,7 @@ func (m *Manager) StartWrite(ctx context.Context) {
 						slog.Warn("Client outbound channel full", "client_id", message.ConsumerID)
 					}
 				} else {
-					slog.Warn("Client not found for message", "client_id", message.ConsumerID)
+					slog.Warn("Client not found for message", "client_id", message.ConsumerID, "message", string(message.Payload))
 				}
 			}
 		}

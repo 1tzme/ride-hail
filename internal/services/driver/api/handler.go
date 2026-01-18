@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -104,8 +105,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 		"message": "Driver registered successfully",
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	writeJSON(w, http.StatusCreated, response)
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
@@ -253,14 +253,15 @@ func (h *handler) location(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input.DriverID = driverID
+	id, err := h.service.Location(r.Context(), input)
 
-	if err := h.service.Location(r.Context(), input); err != nil {
+	if err != nil {
 		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
 		return
 	}
 
 	writeJSON(w, http.StatusOK, domain.LocationUpdateResponse{
-		CoordinateID: uuid.Nil,
+		CoordinateID: id.String(),
 		UpdatedAt:    time.Now().UTC(),
 	})
 }
@@ -290,7 +291,10 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
 	var input domain.StartRideRequest
+	fmt.Println(input)
+
 	if err := json.Unmarshal(data, &input); err != nil {
+		fmt.Println(err)
 		http.Error(w, "invalid json", http.StatusBadRequest)
 		return
 	}
@@ -300,10 +304,15 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid driver_id", http.StatusBadRequest)
 		return
 	}
+	rideID, err := uuid.FromString(input.RideID)
+	if err != nil {
+		http.Error(w, "invalid ride_id", http.StatusBadRequest)
+		return
+	}
 
 	if err := h.service.StartRide(r.Context(), domain.StartRideInput{
 		DriverID:  driverID,
-		RideID:    input.RideID,
+		RideID:    rideID,
 		Latitude:  input.Latitude,
 		Longitude: input.Longitude,
 	}); err != nil {
@@ -312,7 +321,7 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, domain.StartRideResponse{
-		RideID:    input.RideID,
+		RideID:    rideID.String(),
 		Status:    core.DriverStatusBusy.String(),
 		StartedAt: time.Now().UTC(),
 		Message:   "Ride started successfully",
@@ -345,6 +354,7 @@ func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
 
 	var input domain.CompleteRideRequest
 	if err := json.Unmarshal(data, &input); err != nil {
+		fmt.Println(err)
 		http.Error(w, "invalid json", http.StatusBadRequest)
 		return
 	}
@@ -368,7 +378,7 @@ func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, domain.CompleteRideResponse{
-		RideID:      input.RideID,
+		RideID:      input.RideID.String(),
 		Status:      core.DriverStatusAvailable.String(),
 		CompletedAt: time.Now().UTC(),
 		Message:     "Ride completed successfully",
@@ -376,23 +386,14 @@ func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) websocket(w http.ResponseWriter, r *http.Request) {
-	claims, err := middleware.GetClaimsFromContext(r.Context())
+	idStr := r.PathValue("id")
+	id, err := uuid.FromString(idStr)
 	if err != nil {
-		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
 
-	driverIDStr := r.PathValue("driver_id")
-	if driverIDStr == "" {
-		http.Error(w, "driver_id is required", http.StatusBadRequest)
-		return
-	}
-	if claims.UserID.String() != driverIDStr {
-		http.Error(w, "forbidden: cannot access another driver", http.StatusForbidden)
-		return
-	}
-
-	h.wsManager.ServeWS(w, r)
+	h.wsManager.ServeWS(w, r, id)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {

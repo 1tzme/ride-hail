@@ -36,6 +36,7 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	api, err := deps.NewApiDeps(
 		deps.WithDriverApi(app, config),
 	)
+	slog.Info("DriverRun: API dependencies initialized on port ", slog.Int("port", config.Ports.DriverLocationService))
 	if err != nil {
 		return err
 	}
@@ -87,7 +88,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	})
 
 	g.Go(func() error {
-
 		<-gCtx.Done()
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()

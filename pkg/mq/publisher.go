@@ -3,50 +3,34 @@ package mq
 import (
 	"context"
 	"fmt"
-	"ride-hail/pkg/conc"
 	"sync"
 	"sync/atomic"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
+// Internal wrapper to link a task with its specific result channel
+type publishTask struct {
+	args   PublishArgs
+	respCh chan error
+}
+
 type Publisher struct {
-	conn     *amqp.Connection
-	pool     *conc.Pool[PublishArgs, error]
-	taskCh   chan PublishArgs
-	resultCh chan error
-	wg       sync.WaitGroup
-	closed   atomic.Bool
+	pool    []*WorkerPublisher
+	taskCh  chan publishTask
+	closed  atomic.Bool
+	wg      sync.WaitGroup
 }
 
 type WorkerPublisher struct {
 	id      int
-	tasks   int
-	Channel *amqp.Channel
+	tasks   atomic.Uint64
+	channel *amqp.Channel
 }
 
 func (wp *WorkerPublisher) Stat() string {
-	return "Worker ID: " + string(rune(wp.id)) + " Tasks Processed: " + string(rune(wp.tasks))
-}
-func (wp *WorkerPublisher) ID() int {
-	return wp.id
-}
-func (wp *WorkerPublisher) IncrementTasks() {
-	wp.tasks++
-}
-func (wp *WorkerPublisher) Work(task PublishArgs, result chan<- error) {
-	err := wp.Channel.Publish(
-		task.Exchange, // exchange
-		task.RouteKey, // routing key
-		false,         // mandatory
-		false,         // immediate
-		task.Message,
-	)
-	result <- err
-}
-
-func (wp *WorkerPublisher) Close() error {
-	return wp.Channel.Close()
+	// Use fmt.Sprintf for correct number-to-string conversion
+	return fmt.Sprintf("Worker ID: %d Tasks Processed: %d", wp.id, wp.tasks.Load())
 }
 
 type PublishArgs struct {
@@ -55,52 +39,71 @@ type PublishArgs struct {
 	Message  amqp.Publishing
 }
 
-func NewPublisherPool(conn *amqp.Connection) (*Publisher, error) {
-	numWorkers := 10
-	workers := make([]conc.Worker[PublishArgs, error], numWorkers)
-	for i := 0; i < numWorkers; i++ {
-		channel, err := conn.Channel()
-		if err != nil {
-			return nil, err
-		}
-		workers[i] = &WorkerPublisher{
-			id:      i + 1,
-			Channel: channel,
-		}
-
+func NewPublisherPool(conn *amqp.Connection, numWorkers int) (*Publisher, error) {
+	p := &Publisher{
+		pool:   make([]*WorkerPublisher, numWorkers),
+		taskCh: make(chan publishTask),
 	}
-	pool := conc.NewWorkerPool(workers)
 
-	pool.Name = "RabbitMQ Publisher Pool"
+	for i := 0; i < numWorkers; i++ {
+		ch, err := conn.Channel()
+		if err != nil {
+			return nil, fmt.Errorf("failed to open channel: %w", err)
+		}
 
-	pool.Create()
+		worker := &WorkerPublisher{
+			id:      i + 1,
+			channel: ch,
+		}
+		p.pool[i] = worker
 
-	return &Publisher{
-		pool:     pool,
-		conn:     conn,
-		taskCh:   make(chan PublishArgs),
-		resultCh: make(chan error),
-		closed:   atomic.Bool{},
-	}, nil
+		// Start the worker loop
+		p.wg.Add(1)
+		go p.workerLoop(worker)
+	}
+
+	return p, nil
 }
 
-func (p *Publisher) Start() {
-	p.wg.Add(1)
+func (p *Publisher) workerLoop(w *WorkerPublisher) {
 	defer p.wg.Done()
 	for task := range p.taskCh {
-		p.pool.Work(task, p.resultCh)
+		err := w.channel.Publish(
+			task.args.Exchange,
+			task.args.RouteKey,
+			false, // mandatory
+			false, // immediate
+			task.args.Message,
+		)
+		w.tasks.Add(1)
+
+		// Send result back to the specific caller
+		task.respCh <- err
 	}
-	p.pool.Wait()
 }
 
 func (p *Publisher) Publish(ctx context.Context, args PublishArgs) error {
 	if p.closed.Load() {
 		return fmt.Errorf("publisher is closed")
 	}
-	p.taskCh <- args
+
+	// Create a private channel for this specific request
+	respCh := make(chan error, 1)
+	task := publishTask{
+		args:   args,
+		respCh: respCh,
+	}
+
+	// Push task to the pool
 	select {
-	// need create error handling mechanism
-	case err := <-p.resultCh:
+	case p.taskCh <- task:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+
+	// Wait for this specific result
+	select {
+	case err := <-respCh:
 		return err
 	case <-ctx.Done():
 		return ctx.Err()
@@ -108,9 +111,19 @@ func (p *Publisher) Publish(ctx context.Context, args PublishArgs) error {
 }
 
 func (p *Publisher) Close() error {
-	p.closed.Store(true)
+	if !p.closed.CompareAndSwap(false, true) {
+		return nil
+	}
+
+	// Stop accepting new tasks
 	close(p.taskCh)
+
+	// Wait for workers to finish current tasks
 	p.wg.Wait()
-	close(p.resultCh)
-	return p.conn.Close()
+
+	// Clean up worker channels
+	for _, w := range p.pool {
+		w.channel.Close()
+	}
+	return nil
 }
