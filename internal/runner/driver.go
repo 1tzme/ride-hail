@@ -55,9 +55,12 @@ func DriverRun(ctx context.Context, config config.Config) error {
 		infra.ListenerConnection,
 	)
 
-	matchingService.WithWsReqCh(wsManager.ReadChannel())
 	wsManager.WithWriteChannel(matchingService.WriteChannel())
-	wsManager.StartWrite(ctx)
+	matchingService.WithWsReqCh(wsManager.ReadChannel())
+	g.Go(func() error {
+		wsManager.StartWrite(gCtx)
+		return nil
+	})
 
 	g.Go(func() error {
 		matchingService.Start(gCtx)

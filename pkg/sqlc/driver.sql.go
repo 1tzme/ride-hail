@@ -8,9 +8,8 @@ package sqlc
 import (
 	"context"
 
-	"ride-hail/pkg/uuid"
-
 	"github.com/jackc/pgx/v5/pgtype"
+	"ride-hail/pkg/uuid"
 )
 
 const createCoordinateForDriver = `-- name: CreateCoordinateForDriver :one
@@ -217,22 +216,22 @@ const endDriverSession = `-- name: EndDriverSession :one
 UPDATE driver_sessions
 SET
     ended_at = NOW(),
-    total_rides = $2,
-    total_earnings = $3
+    total_rides = $1,
+    total_earnings = $2
 WHERE
-    id = $1
+    id = $3
 RETURNING
     id, driver_id, started_at, ended_at, total_rides, total_earnings
 `
 
 type EndDriverSessionParams struct {
-	ID            uuid.UUID
 	TotalRides    pgtype.Int4
 	TotalEarnings pgtype.Numeric
+	ID            uuid.UUID
 }
 
 func (q *Queries) EndDriverSession(ctx context.Context, arg EndDriverSessionParams) (DriverSession, error) {
-	row := q.db.QueryRow(ctx, endDriverSession, arg.ID, arg.TotalRides, arg.TotalEarnings)
+	row := q.db.QueryRow(ctx, endDriverSession, arg.TotalRides, arg.TotalEarnings, arg.ID)
 	var i DriverSession
 	err := row.Scan(
 		&i.ID,
@@ -268,22 +267,20 @@ FROM
 WHERE
     d.status = 'AVAILABLE'
     AND d.vehicle_type = $3
-    AND d.is_verified = true
     AND ST_DWithin (
         ST_MakePoint (c.longitude, c.latitude)::geography,
         ST_MakePoint ($1, $2)::geography,
-        $4 * 1000
-    )
+        $5   )
 ORDER BY distance_km, d.rating DESC
-LIMIT $5
+LIMIT $4
 `
 
 type FindNearbyDriversParams struct {
-	StMakepoint   interface{}
-	StMakepoint_2 interface{}
-	VehicleType   *string
-	Column4       interface{}
-	Limit         int
+	StMakepoint         interface{}
+	StMakepoint_2       interface{}
+	VehicleType         *string
+	Limit               int
+	QwepgCatalognumeric interface{}
 }
 
 type FindNearbyDriversRow struct {
@@ -303,8 +300,8 @@ func (q *Queries) FindNearbyDrivers(ctx context.Context, arg FindNearbyDriversPa
 		arg.StMakepoint,
 		arg.StMakepoint_2,
 		arg.VehicleType,
-		arg.Column4,
 		arg.Limit,
+		arg.QwepgCatalognumeric,
 	)
 	if err != nil {
 		return nil, err

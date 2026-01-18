@@ -51,10 +51,9 @@ func (m *Manager) removeClient(c uuid.UUID) {
 	delete(m.clients, c)
 }
 
-func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request,id uuid.UUID) {
+func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 
 	conn, err := upgrader.Upgrade(w, r, nil)
-
 
 	if err != nil {
 		slog.Warn("WebSocket upgrade failed", "client_id", id.String(), "error", err)
@@ -118,6 +117,7 @@ func (m *Manager) StartWrite(ctx context.Context) {
 				m.mu.Lock()
 				client, exists := m.clients[message.ConsumerID]
 				m.mu.Unlock()
+
 				if exists {
 					select {
 					case client.outbound <- message.Payload:
