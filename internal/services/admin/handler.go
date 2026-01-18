@@ -191,7 +191,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.auth.SignUp(r.Context(), input, core.UserRolePassenger)
+	token, err := h.auth.SignUp(r.Context(), input, core.UserRoleAdmin)
 	if err != nil {
 		http.Error(w, "failed to register user: "+err.Error(), http.StatusBadRequest)
 		return
