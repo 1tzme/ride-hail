@@ -1,16 +1,14 @@
 package admin
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"ride-hail/internal/auth"
-	"ride-hail/internal/middleware"
 	"ride-hail/internal/shared/core"
+	"ride-hail/internal/shared/httputil"
 )
 
 type handler struct {
@@ -33,24 +31,19 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Extract and verify admin role using context helper
-	role, err := middleware.GetUserRoleFromContext(ctx)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	if role != core.UserRoleAdmin.String() {
-		userID, _ := middleware.GetUserIDFromContext(ctx)
+	// Extract and verify admin role
+	if err := httputil.RequireAdmin(r); err != nil {
+		userID, _ := httputil.GetUserID(r)
+		role, _ := httputil.GetUserRole(r)
 		slog.Warn("unauthorized admin access attempt",
 			slog.String("user_id", userID.String()),
 			slog.String("role", role))
-		http.Error(w, "Forbidden: Admin access required", http.StatusForbidden)
+		httputil.WriteForbidden(w, "Admin access required")
 		return
 	}
 
 	// Audit log: Admin accessed overview
-	adminID, _ := middleware.GetUserIDFromContext(ctx)
+	adminID, _ := httputil.GetUserID(r)
 	slog.Info("admin accessed system overview",
 		slog.String("admin_id", adminID.String()),
 		slog.String("action", "view_overview"))
@@ -58,22 +51,20 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 	// Get system metrics
 	metrics, err := h.service.GetSystemMetrics(ctx)
 	if err != nil {
-		adminID, _ := middleware.GetUserIDFromContext(ctx)
 		slog.Error("Failed to get system metrics",
 			slog.String("admin_id", adminID.String()),
 			slog.String("error", err.Error()))
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		httputil.WriteInternalError(w, "")
 		return
 	}
 
 	// Get driver distribution
 	driverDist, err := h.service.GetDriverDistribution(ctx)
 	if err != nil {
-		adminID, _ := middleware.GetUserIDFromContext(ctx)
 		slog.Error("Failed to get driver distribution",
 			slog.String("admin_id", adminID.String()),
 			slog.String("error", err.Error()))
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		httputil.WriteInternalError(w, "")
 		return
 	}
 
@@ -83,9 +74,7 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 		DriverDistribution: driverDist,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	if err := json.NewEncoder(w).Encode(response); err != nil {
+	if err := httputil.WriteJSON(w, http.StatusOK, response); err != nil {
 		slog.Error("Failed to encode response", slog.String("error", err.Error()))
 	}
 }
@@ -98,19 +87,14 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Extract and verify admin role using context helper
-	role, err := middleware.GetUserRoleFromContext(ctx)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	if role != core.UserRoleAdmin.String() {
-		userID, _ := middleware.GetUserIDFromContext(ctx)
+	// Extract and verify admin role
+	if err := httputil.RequireAdmin(r); err != nil {
+		userID, _ := httputil.GetUserID(r)
+		role, _ := httputil.GetUserRole(r)
 		slog.Warn("unauthorized admin access attempt to active rides",
 			slog.String("user_id", userID.String()),
 			slog.String("role", role))
-		http.Error(w, "Forbidden: Admin access required", http.StatusForbidden)
+		httputil.WriteForbidden(w, "Admin access required")
 		return
 	}
 
@@ -134,7 +118,7 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Audit log: Admin accessed active rides
-	adminID, _ := middleware.GetUserIDFromContext(ctx)
+	adminID, _ := httputil.GetUserID(r)
 	slog.Info("admin accessed active rides list",
 		slog.String("admin_id", adminID.String()),
 		slog.String("action", "view_active_rides"),
@@ -149,7 +133,7 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 			slog.Int("page", page),
 			slog.Int("page_size", pageSize),
 			slog.String("error", err.Error()))
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		httputil.WriteInternalError(w, "")
 		return
 	}
 
@@ -160,9 +144,7 @@ func (h handler) active(w http.ResponseWriter, r *http.Request) {
 		PageSize:   pageSize,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	if err := json.NewEncoder(w).Encode(response); err != nil {
+	if err := httputil.WriteJSON(w, http.StatusOK, response); err != nil {
 		slog.Error("Failed to encode response", slog.String("error", err.Error()))
 	}
 }
@@ -180,20 +162,14 @@ func parsePositiveInt(s string) (int, error) {
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 	var input auth.RegisterInput
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if err := httputil.DecodeJSONBody(r, &input); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 
 	token, err := h.auth.SignUp(r.Context(), input, core.UserRoleAdmin)
 	if err != nil {
-		http.Error(w, "failed to register user: "+err.Error(), http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "failed to register user: "+err.Error())
 		return
 	}
 
@@ -203,21 +179,14 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
 	var input auth.LoginInput
-
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if err := httputil.DecodeJSONBody(r, &input); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 
 	token, err := h.auth.LogIn(r.Context(), input)
 	if err != nil {
-		http.Error(w, "failed to login: "+err.Error(), http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "failed to login: "+err.Error())
 		return
 	}
 

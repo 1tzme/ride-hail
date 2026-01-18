@@ -1,18 +1,15 @@
 package api
 
 import (
-	"encoding/json"
-	"fmt"
-	"io"
 	"net/http"
 	"time"
 
 	"ride-hail/internal/auth"
-	"ride-hail/internal/middleware"
 	"ride-hail/internal/services/driver"
 	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/shared/core"
 	appErrors "ride-hail/internal/shared/errors"
+	"ride-hail/internal/shared/httputil"
 	"ride-hail/pkg/uuid"
 	"ride-hail/pkg/ws"
 )
@@ -41,33 +38,27 @@ type DriverRegisterInput struct {
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 	var input DriverRegisterInput
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if err := httputil.DecodeJSONBody(r, &input); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 
 	if input.Email == "" || input.Password == "" {
-		http.Error(w, "email and password are required", http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "email and password are required")
 		return
 	}
 	if input.LicenseNumber == "" {
-		http.Error(w, "license_number is required", http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "license_number is required")
 		return
 	}
 	if input.VehicleType == "" {
-		http.Error(w, "vehicle_type is required (ECONOMY, PREMIUM, XL)", http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "vehicle_type is required (ECONOMY, PREMIUM, XL)")
 		return
 	}
 
 	validTypes := map[string]bool{"ECONOMY": true, "PREMIUM": true, "XL": true}
 	if !validTypes[input.VehicleType] {
-		http.Error(w, "invalid vehicle_type: must be ECONOMY, PREMIUM, or XL", http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "invalid vehicle_type: must be ECONOMY, PREMIUM, or XL")
 		return
 	}
 
@@ -79,19 +70,19 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.auth.SignUp(r.Context(), authInput, core.UserRoleDriver)
 	if err != nil {
-		http.Error(w, "failed to register driver: "+err.Error(), http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "failed to register driver: "+err.Error())
 		return
 	}
 
 	claims, err := h.auth.ParseToken(token)
 	if err != nil {
-		http.Error(w, "failed to parse token: "+err.Error(), http.StatusInternalServerError)
+		httputil.WriteInternalError(w, "failed to parse token: "+err.Error())
 		return
 	}
 	userID := claims.UserID
 
 	if err := h.service.RegisterDriver(r.Context(), userID, input.LicenseNumber, input.VehicleType, input.VehicleAttrs); err != nil {
-		http.Error(w, "failed to create driver record: "+err.Error(), http.StatusInternalServerError)
+		httputil.WriteInternalError(w, "failed to create driver record: "+err.Error())
 		return
 	}
 
@@ -100,26 +91,19 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 		"message": "Driver registered successfully",
 	}
 
-	writeJSON(w, http.StatusCreated, response)
+	httputil.WriteJSON(w, http.StatusCreated, response)
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
 	var input auth.LoginInput
-
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if err := httputil.DecodeJSONBody(r, &input); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 
 	token, err := h.auth.LogIn(r.Context(), input)
 	if err != nil {
-		http.Error(w, "failed to login: "+err.Error(), http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "failed to login: "+err.Error())
 		return
 	}
 
@@ -128,54 +112,37 @@ func (h handler) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) online(w http.ResponseWriter, r *http.Request) {
-	claims, err := middleware.GetClaimsFromContext(r.Context())
+	userID, err := httputil.GetUserID(r)
 	if err != nil {
-		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "invalid user context")
 		return
 	}
 
-	driverIDStr := r.PathValue("driver_id")
-	if driverIDStr == "" {
-		http.Error(w, "driver_id is required", http.StatusBadRequest)
-		return
-	}
-	if claims.UserID.String() != driverIDStr {
-		http.Error(w, "forbidden: cannot access another driver", http.StatusForbidden)
+	driverID, err := httputil.GetPathUUID(r, "driver_id")
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid driver_id")
 		return
 	}
 
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
+	if userID != driverID {
+		httputil.WriteForbidden(w, "cannot access another driver")
 		return
 	}
-	defer r.Body.Close()
 
 	var input domain.OnlineRequest
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if !httputil.DecodeValidateAndRespond(w, r, &input) {
 		return
 	}
 
-	if err := input.Validate(); err != nil {
-		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	driverID, err := uuid.FromString(driverIDStr)
-	if err != nil {
-		http.Error(w, "invalid driver_id", http.StatusBadRequest)
-		return
-	}
 	input.DriverID = driverID
 
 	sessionID, err := h.service.Online(r.Context(), input)
 	if err != nil {
-		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
+		httputil.WriteError(w, appErrors.GetStatusCode(err), err.Error())
 		return
 	}
 
-	writeJSON(w, http.StatusOK, domain.OnlineResponse{
+	httputil.WriteJSON(w, http.StatusOK, domain.OnlineResponse{
 		Status:    core.DriverStatusAvailable.String(),
 		SessionID: sessionID,
 		Message:   "You are now online and ready to accept rides",
@@ -183,142 +150,100 @@ func (h *handler) online(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) offline(w http.ResponseWriter, r *http.Request) {
-	claims, err := middleware.GetClaimsFromContext(r.Context())
+	userID, err := httputil.GetUserID(r)
 	if err != nil {
-		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "invalid user context")
 		return
 	}
 
-	driverIDStr := r.PathValue("driver_id")
-	if driverIDStr == "" {
-		http.Error(w, "driver_id is required", http.StatusBadRequest)
-		return
-	}
-	if claims.UserID.String() != driverIDStr {
-		http.Error(w, "forbidden: cannot access another driver", http.StatusForbidden)
+	driverID, err := httputil.GetPathUUID(r, "driver_id")
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid driver_id")
 		return
 	}
 
-	driverID, err := uuid.FromString(driverIDStr)
-	if err != nil {
-		http.Error(w, "invalid driver_id", http.StatusBadRequest)
+	if userID != driverID {
+		httputil.WriteForbidden(w, "cannot access another driver")
 		return
 	}
 
 	response, err := h.service.Offline(r.Context(), driverID)
 	if err != nil {
-		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
+		httputil.WriteError(w, appErrors.GetStatusCode(err), err.Error())
 		return
 	}
 
-	writeJSON(w, http.StatusOK, response)
+	httputil.WriteJSON(w, http.StatusOK, response)
 }
 
 func (h *handler) location(w http.ResponseWriter, r *http.Request) {
-	claims, err := middleware.GetClaimsFromContext(r.Context())
+	userID, err := httputil.GetUserID(r)
 	if err != nil {
-		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "invalid user context")
 		return
 	}
 
-	driverIDStr := r.PathValue("driver_id")
-	if driverIDStr == "" {
-		http.Error(w, "driver_id is required", http.StatusBadRequest)
-		return
-	}
-	if claims.UserID.String() != driverIDStr {
-		http.Error(w, "forbidden: cannot access another driver", http.StatusForbidden)
+	driverID, err := httputil.GetPathUUID(r, "driver_id")
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid driver_id")
 		return
 	}
 
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
+	if userID != driverID {
+		httputil.WriteForbidden(w, "cannot access another driver")
 		return
 	}
-	defer r.Body.Close()
 
 	var input domain.LocationUpdateRequest
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if !httputil.DecodeValidateAndRespond(w, r, &input) {
 		return
 	}
 
-	if err := input.Validate(); err != nil {
-		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	driverID, err := uuid.FromString(driverIDStr)
-	if err != nil {
-		http.Error(w, "invalid driver_id", http.StatusBadRequest)
-		return
-	}
 	input.DriverID = driverID
 	id, err := h.service.Location(r.Context(), input)
 	if err != nil {
-		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
+		httputil.WriteError(w, appErrors.GetStatusCode(err), err.Error())
 		return
 	}
 
-	writeJSON(w, http.StatusOK, domain.LocationUpdateResponse{
+	httputil.WriteJSON(w, http.StatusOK, domain.LocationUpdateResponse{
 		CoordinateID: id.String(),
 		UpdatedAt:    time.Now().UTC(),
 	})
 }
 
 func (h *handler) start(w http.ResponseWriter, r *http.Request) {
-	claims, err := middleware.GetClaimsFromContext(r.Context())
+	userID, err := httputil.GetUserID(r)
 	if err != nil {
-		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "invalid user context")
 		return
 	}
 
-	driverIDStr := r.PathValue("driver_id")
-	if driverIDStr == "" {
-		http.Error(w, "driver_id is required", http.StatusBadRequest)
-		return
-	}
-	if claims.UserID.String() != driverIDStr {
-		http.Error(w, "forbidden: cannot access another driver", http.StatusForbidden)
+	driverID, err := httputil.GetPathUUID(r, "driver_id")
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid driver_id")
 		return
 	}
 
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
+	if userID != driverID {
+		httputil.WriteForbidden(w, "cannot access another driver")
 		return
 	}
-	defer r.Body.Close()
 
 	var input domain.StartRideRequest
-	fmt.Println(input)
-
-	if err := json.Unmarshal(data, &input); err != nil {
-		fmt.Println(err)
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if !httputil.DecodeValidateAndRespond(w, r, &input) {
 		return
 	}
 
-	if err := input.Validate(); err != nil {
-		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	driverID, err := uuid.FromString(driverIDStr)
-	if err != nil {
-		http.Error(w, "invalid driver_id", http.StatusBadRequest)
-		return
-	}
 	input.DriverID = driverID
 
 	if err := h.service.StartRide(r.Context(), input); err != nil {
-		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
+		httputil.WriteError(w, appErrors.GetStatusCode(err), err.Error())
 		return
 	}
 
 	rideID, _ := uuid.FromString(input.RideID)
-	writeJSON(w, http.StatusOK, domain.StartRideResponse{
+	httputil.WriteJSON(w, http.StatusOK, domain.StartRideResponse{
 		RideID:    rideID.String(),
 		Status:    core.DriverStatusBusy.String(),
 		StartedAt: time.Now().UTC(),
@@ -327,54 +252,36 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
-	claims, err := middleware.GetClaimsFromContext(r.Context())
+	userID, err := httputil.GetUserID(r)
 	if err != nil {
-		http.Error(w, "unauthorized: invalid user context", http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "invalid user context")
 		return
 	}
 
-	driverIDStr := r.PathValue("driver_id")
-	if driverIDStr == "" {
-		http.Error(w, "driver_id is required", http.StatusBadRequest)
-		return
-	}
-	if claims.UserID.String() != driverIDStr {
-		http.Error(w, "forbidden: cannot access another driver", http.StatusForbidden)
+	driverID, err := httputil.GetPathUUID(r, "driver_id")
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid driver_id")
 		return
 	}
 
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
+	if userID != driverID {
+		httputil.WriteForbidden(w, "cannot access another driver")
 		return
 	}
-	defer r.Body.Close()
 
 	var input domain.CompleteRideRequest
-	if err := json.Unmarshal(data, &input); err != nil {
-		fmt.Println(err)
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if !httputil.DecodeValidateAndRespond(w, r, &input) {
 		return
 	}
 
-	if err := input.Validate(); err != nil {
-		http.Error(w, "validation error: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	driverID, err := uuid.FromString(driverIDStr)
-	if err != nil {
-		http.Error(w, "invalid driver_id", http.StatusBadRequest)
-		return
-	}
 	input.DriverID = driverID
 
 	if err := h.service.Complete(r.Context(), input); err != nil {
-		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
+		httputil.WriteError(w, appErrors.GetStatusCode(err), err.Error())
 		return
 	}
 
-	writeJSON(w, http.StatusOK, domain.CompleteRideResponse{
+	httputil.WriteJSON(w, http.StatusOK, domain.CompleteRideResponse{
 		RideID:      input.RideID.String(),
 		Status:      core.DriverStatusAvailable.String(),
 		CompletedAt: time.Now().UTC(),
@@ -383,22 +290,11 @@ func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) websocket(w http.ResponseWriter, r *http.Request) {
-	idStr := r.PathValue("id")
-	id, err := uuid.FromString(idStr)
+	id, err := httputil.GetPathUUID(r, "id")
 	if err != nil {
-		http.Error(w, "invalid id", http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	h.wsManager.ServeWS(w, r, id)
-}
-
-func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if payload == nil {
-		return
-	}
-	bytes, _ := json.Marshal(payload)
-	_, _ = w.Write(bytes)
 }
