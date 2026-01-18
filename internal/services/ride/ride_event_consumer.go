@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/group"
 	"ride-hail/pkg/sqlc"
@@ -22,12 +23,15 @@ import (
 )
 
 type RideEventConsumer struct {
-	db        *pgxpool.Pool
-	queries   *sqlc.Queries
-	consumer  *amqp091.Connection
-	wsWriteCh chan ws.WriteToWs
-	wg        sync.WaitGroup
-	closed    atomic.Bool
+	db         *pgxpool.Pool
+	queries    *sqlc.Queries
+	consumer   *amqp091.Connection
+	wsWriteCh  chan ws.WriteToWs
+	readFromWs <-chan ws.ReadFromWs
+	auth       *auth.AuthService
+
+	wg     sync.WaitGroup
+	closed atomic.Bool
 }
 
 func NewRideEventConsumer(db *pgxpool.Pool, queries *sqlc.Queries, consumer *amqp091.Connection) *RideEventConsumer {
@@ -44,6 +48,13 @@ func (s *RideEventConsumer) WriteChannel() chan ws.WriteToWs {
 	return s.wsWriteCh
 }
 
+func (s *RideEventConsumer) SetReadChannel(ch <-chan ws.ReadFromWs) {
+	s.readFromWs = ch
+}
+func (s *RideEventConsumer) SetAuthService(authService *auth.AuthService) {
+	s.auth = authService
+}
+
 func (s *RideEventConsumer) Start(ctx context.Context) error {
 	g, gCtx := group.WithContext(ctx)
 
@@ -56,6 +67,11 @@ func (s *RideEventConsumer) Start(ctx context.Context) error {
 	g.Go(func() error {
 		return s.listenLocationUpdates(gCtx)
 	})
+	g.Go(func() error {
+		s.listenWs(gCtx)
+		return nil
+	})
+
 
 	return g.Wait()
 }
@@ -338,7 +354,7 @@ type driverResponsePayload struct {
 	DriverLocation *driverLocationPayload `json:"driver_location,omitempty"`
 	Timestamp      time.Time              `json:"timestamp"`
 }
-	
+
 type driverLocationPayload struct {
 	Lat float64 `json:"lat"`
 	Lng float64 `json:"lng"`
@@ -360,13 +376,13 @@ type locationPayload struct {
 
 // Payload types for outgoing WebSocket messages
 type passengerNotification struct {
-	Type           string          `json:"type"`
-	RideID         string          `json:"ride_id"`
-	RideNumber     string          `json:"ride_number"`
-	Status         string          `json:"status"`
-	DriverInfo     *driverInfo     `json:"driver_info,omitempty"`
+	Type           string           `json:"type"`
+	RideID         string           `json:"ride_id"`
+	RideNumber     string           `json:"ride_number"`
+	Status         string           `json:"status"`
+	DriverInfo     *driverInfo      `json:"driver_info,omitempty"`
 	DriverLocation *locationPayload `json:"driver_location,omitempty"`
-	Message        string          `json:"message,omitempty"`
+	Message        string           `json:"message,omitempty"`
 }
 
 type driverInfo struct {
@@ -384,11 +400,63 @@ type vehicleInfo struct {
 }
 
 type passengerLocationUpdate struct {
-	Type              string          `json:"type"`
-	RideID            string          `json:"ride_id"`
-	DriverLocation    locationPayload `json:"driver_location"`
-	SpeedKmh          float64         `json:"speed_kmh,omitempty"`
-	HeadingDegrees    float64         `json:"heading_degrees,omitempty"`
-	EstimatedArrival  *time.Time      `json:"estimated_arrival,omitempty"`
-	DistanceToPickupKm *float64       `json:"distance_to_pickup_km,omitempty"`
+	Type               string          `json:"type"`
+	RideID             string          `json:"ride_id"`
+	DriverLocation     locationPayload `json:"driver_location"`
+	SpeedKmh           float64         `json:"speed_kmh,omitempty"`
+	HeadingDegrees     float64         `json:"heading_degrees,omitempty"`
+	EstimatedArrival   *time.Time      `json:"estimated_arrival,omitempty"`
+	DistanceToPickupKm *float64        `json:"distance_to_pickup_km,omitempty"`
+}
+
+func (s *RideEventConsumer) listenWs(ctx context.Context) {
+	if s.readFromWs == nil {
+		slog.Error("set readFromWs channel")
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			slog.Info("stopping RideService WS message listener")
+			return
+		case msg, ok := <-s.readFromWs:
+			if !ok {
+				slog.Info("readFromWs channel closed; stopping listener")
+				return
+			}
+			slog.Debug("RideService received WS message", "producer_id", msg.ProducerID.String(), "payload", string(msg.Payload))
+			if err := s.handleWsMessage(ctx, msg); err != nil {
+				slog.Error("failed to handle WS message", "error", err.Error())
+			}
+
+		}
+	}
+}
+func (s *RideEventConsumer) handleWsMessage(ctx context.Context, msg ws.ReadFromWs) error {
+	var auth struct {
+		Type  string `json:"type"`
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(msg.Payload, &auth); err != nil {
+		return fmt.Errorf("invalid WS message format: %w", err)
+	}
+	if auth.Type != "auth" {
+		return fmt.Errorf("unsupported WS message type: %s", auth.Type)
+	}
+
+	_, err := s.auth.ParseToken(auth.Token)
+
+	if err != nil {
+		return fmt.Errorf("invalid auth token: %w", err)
+	}
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case s.wsWriteCh <- ws.WriteToWs{
+		Payload:    ws.AuthMessage,
+		ConsumerID: msg.ProducerID,
+	}:
+	}
+	return nil
 }

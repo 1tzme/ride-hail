@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -46,8 +45,7 @@ func AuthMiddleware(authService auth.AuthService, role core.UserRole) Middleware
 					return
 				}
 
-				slog.Error("Auth middleware error parsing token", slog.String("error", err.Error()))
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 				return
 			}
 

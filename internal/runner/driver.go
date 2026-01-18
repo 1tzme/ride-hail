@@ -53,6 +53,7 @@ func DriverRun(ctx context.Context, config config.Config) error {
 		sqlc.New(infra.Pool),
 		infra.Publisher,
 		infra.ListenerConnection,
+		app.AuthService,
 	)
 
 	wsManager.WithWriteChannel(matchingService.WriteChannel())
@@ -99,6 +100,7 @@ func DriverRun(ctx context.Context, config config.Config) error {
 			slog.Error("failed to stop Driver API server", slog.String("error", err.Error()))
 			return err
 		}
+		
 
 		return nil
 	})

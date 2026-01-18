@@ -203,54 +203,52 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 		}
 	}
 
-		// Start a 2-minute timeout to cancel the ride if still REQUESTED
-		// Runs asynchronously; best-effort cleanup and notification
-		go func(rideID uuid.UUID) {
-			// wait for 2 minutes
-			t := time.NewTimer(2 * time.Minute)
-			defer t.Stop()
-			select {
-			case <-t.C:
-				// after timeout, check ride status
-				ctx2 := context.Background()
-				r, err := s.queries.GetRideByID(ctx2, rideID)
-				if err != nil {
-					fmt.Printf("Warning: timeout check failed to get ride %s: %v\n", rideID.String(), err)
-					return
-				}
-				if r.Status != nil && *r.Status == "REQUESTED" {
-					reason := "NO_DRIVERS_AVAILABLE"
-					cancelledRide, cerr := s.queries.CancelRide(ctx2, sqlc.CancelRideParams{ID: rideID, CancellationReason: &reason})
-					if cerr != nil {
-						fmt.Printf("Warning: failed to cancel ride %s after timeout: %v\n", rideID.String(), cerr)
-						return
-					}
-					// record cancellation event
-					_ = s.queries.CreateRideEvent(ctx2, sqlc.CreateRideEventParams{
-						RideID:    rideID,
-						EventType: core.RideEventCancelled.String(),
-						EventData: json.RawMessage(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason)),
-					})
-					// publish cancelled status
-					if s.publisher != nil {
-						cancelledMsg := map[string]interface{}{
-							"ride_id":      cancelledRide.ID.String(),
-							"ride_number":  cancelledRide.RideNumber,
-							"passenger_id": cancelledRide.PassengerID.String(),
-							"status":       "CANCELLED",
-							"reason":       reason,
-							"cancelled_at": time.Now().UTC(),
-						}
-						if pubErr := s.publisher.PublishRideStatus(ctx2, "CANCELLED", cancelledMsg); pubErr != nil {
-							fmt.Printf("Warning: failed to publish ride cancelled event after timeout: %v\n", pubErr)
-						}
-					}
-				}
-			case <-ctx.Done():
-				// request context cancelled; stop timer
+	go func(rideID uuid.UUID) {
+		// wait for 2 minutes
+		t := time.NewTimer(2 * time.Minute)
+		defer t.Stop()
+		select {
+		case <-t.C:
+			// after timeout, check ride status
+			ctx2 := context.Background()
+			r, err := s.queries.GetRideByID(ctx2, rideID)
+			if err != nil {
+				fmt.Printf("Warning: timeout check failed to get ride %s: %v\n", rideID.String(), err)
 				return
 			}
-		}(ride.ID)
+			if r.Status != nil && *r.Status == "REQUESTED" {
+				reason := "NO_DRIVERS_AVAILABLE"
+				cancelledRide, cerr := s.queries.CancelRide(ctx2, sqlc.CancelRideParams{ID: rideID, CancellationReason: &reason})
+				if cerr != nil {
+					fmt.Printf("Warning: failed to cancel ride %s after timeout: %v\n", rideID.String(), cerr)
+					return
+				}
+				// record cancellation event
+				_ = s.queries.CreateRideEvent(ctx2, sqlc.CreateRideEventParams{
+					RideID:    rideID,
+					EventType: core.RideEventCancelled.String(),
+					EventData: json.RawMessage(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason)),
+				})
+				// publish cancelled status
+				if s.publisher != nil {
+					cancelledMsg := map[string]interface{}{
+						"ride_id":      cancelledRide.ID.String(),
+						"ride_number":  cancelledRide.RideNumber,
+						"passenger_id": cancelledRide.PassengerID.String(),
+						"status":       "CANCELLED",
+						"reason":       reason,
+						"cancelled_at": time.Now().UTC(),
+					}
+					if pubErr := s.publisher.PublishRideStatus(ctx2, "CANCELLED", cancelledMsg); pubErr != nil {
+						fmt.Printf("Warning: failed to publish ride cancelled event after timeout: %v\n", pubErr)
+					}
+				}
+			}
+		case <-ctx.Done():
+			// request context cancelled; stop timer
+			return
+		}
+	}(ride.ID)
 
 	return CreateRideResponse{
 		RideID:                   ride.ID.String(),

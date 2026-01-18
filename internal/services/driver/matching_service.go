@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/group"
 	"ride-hail/pkg/mq"
@@ -22,26 +23,28 @@ import (
 )
 
 type MatchingService struct {
-	db        *pgxpool.Pool
-	queries   *sqlc.Queries
-	consumer  *amqp091.Connection
-	publisher *mq.Publisher
-	wsReadCh  <-chan ws.ReadFromWs
-	wsWriteCh chan ws.WriteToWs
-	wg        sync.WaitGroup
-	closed    atomic.Bool
-	mu 	  sync.Mutex
+	db             *pgxpool.Pool
+	queries        *sqlc.Queries
+	consumer       *amqp091.Connection
+	publisher      *mq.Publisher
+	wsReadCh       <-chan ws.ReadFromWs
+	wsWriteCh      chan ws.WriteToWs
+	wg             sync.WaitGroup
+	closed         atomic.Bool
+	mu             sync.Mutex
 	offeredDrivers map[string]bool
+	auth           *auth.AuthService
 }
 
-func NewMatchingService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection) *MatchingService {
+func NewMatchingService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection, authService *auth.AuthService) *MatchingService {
 	return &MatchingService{
-		db:        db,
-		queries:   queries,
-		publisher: publisher,
-		consumer:  consumer,
-		wsWriteCh: make(chan ws.WriteToWs),
-		closed:    atomic.Bool{},
+		db:             db,
+		queries:        queries,
+		publisher:      publisher,
+		consumer:       consumer,
+		auth:           authService,
+		wsWriteCh:      make(chan ws.WriteToWs),
+		closed:         atomic.Bool{},
 		offeredDrivers: make(map[string]bool),
 	}
 
@@ -161,12 +164,13 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 	}
 
 	nearbyDrivers, err := s.queries.FindNearbyDrivers(ctx, sqlc.FindNearbyDriversParams{
-		StMakepoint:   req.PickupLocation.Lng,
-		StMakepoint_2: req.PickupLocation.Lat,
-		VehicleType:   &vehicleType,
-		QwepgCatalognumeric:       100000,
-		Limit:         10,
+		StMakepoint:         req.PickupLocation.Lng,
+		StMakepoint_2:       req.PickupLocation.Lat,
+		VehicleType:         &vehicleType,
+		QwepgCatalognumeric: 100000,
+		Limit:               10,
 	})
+
 	slog.Debug("Nearby drivers found", slog.String("ride_id", req.RideID), slog.Int("count", len(nearbyDrivers)))
 	if err != nil {
 		return err
@@ -240,6 +244,7 @@ func (s *MatchingService) handleWsRequest(ctx context.Context, msg ws.ReadFromWs
 			return s.Accept(ctx, msg.ProducerID.String(), resp.RideID)
 		}
 		err := s.Reject(ctx, msg.ProducerID.String(), resp.RideID)
+
 		if err != nil {
 			return err
 		}
@@ -249,9 +254,36 @@ func (s *MatchingService) handleWsRequest(ctx context.Context, msg ws.ReadFromWs
 		s.mu.Unlock()
 
 		return nil
+	case "auth":
+		var authPayload struct {
+			Token string `json:"token"`
+		}
+
+		if err := json.Unmarshal(msg.Payload, &authPayload); err != nil {
+			return err
+		}
+
+		if authPayload.Token == "" {
+			return errors.New("auth token is required")
+		}
+		_, err := s.auth.ParseToken(authPayload.Token)
+
+		if err != nil {
+			return err
+		}
+		select{
+			case <-ctx.Done():
+				return ctx.Err()
+			case s.wsWriteCh <- ws.WriteToWs{
+				Payload:    ws.AuthMessage,
+				ConsumerID: msg.ProducerID,
+			}:
+		}
+
 	default:
 		return fmt.Errorf("unsupported ws message type: %s", envelope.Type)
 	}
+	return nil
 }
 
 func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) error {
