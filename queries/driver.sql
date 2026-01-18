@@ -12,10 +12,10 @@ RETURNING
 UPDATE driver_sessions
 SET
     ended_at = NOW(),
-    total_rides = $2,
-    total_earnings = $3
+    total_rides = $1,
+    total_earnings = $2
 WHERE
-    id = $1
+    id = $3
 RETURNING
     *;
 
@@ -124,7 +124,7 @@ VALUES (
         $5,
         $6,
         NULLIF(
-            @ RideID::uuid,
+            @RideID::uuid,
             '00000000-0000-0000-0000-000000000000'::uuid
         ),
         NOW()
@@ -153,14 +153,13 @@ FROM
 WHERE
     d.status = 'AVAILABLE'
     AND d.vehicle_type = $3
-    AND d.is_verified = true
     AND ST_DWithin (
         ST_MakePoint (c.longitude, c.latitude)::geography,
         ST_MakePoint ($1, $2)::geography,
-        $4 * 1000
+        @qwe::numeric * 1000
     )
 ORDER BY distance_km, d.rating DESC
-LIMIT $5;
+LIMIT $4;
 
 -- name: UpdateDriverRide :exec
 UPDATE drivers SET updated_at = NOW() WHERE id = $1;

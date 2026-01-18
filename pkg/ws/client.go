@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -112,12 +113,15 @@ func (c *Client) writeMessages() {
 		select {
 		case event, ok := <-c.outbound:
 
+
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 
 			if !ok {
 				c.conn.WriteMessage(websocket.CloseMessage, []byte("conn shutting down"))
 				return
 			}
+
+			fmt.Println("Sent message to client", "client_id", c.id, "message", string(event))
 
 			if err := c.conn.WriteMessage(websocket.TextMessage, event); err != nil {
 				return

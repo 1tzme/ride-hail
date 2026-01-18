@@ -98,8 +98,6 @@ func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
 					_ = msg.Nack(false, true)
 					continue
 				}
-				slog.Debug("ride request processed", slog.String("ride_id", string(msg.Body)))
-
 				_ = msg.Ack(false)
 			}
 		}()
@@ -142,7 +140,6 @@ func (s *MatchingService) listenWs(ctx context.Context) error {
 }
 
 func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Delivery) error {
-	slog.Debug("sdf")
 	var req rideRequestPayload
 	if err := json.Unmarshal(msg.Body, &req); err != nil {
 		return err
@@ -167,7 +164,7 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		StMakepoint:   req.PickupLocation.Lng,
 		StMakepoint_2: req.PickupLocation.Lat,
 		VehicleType:   &vehicleType,
-		Column4:       req.MaxDistanceKm,
+		QwepgCatalognumeric:       100000,
 		Limit:         10,
 	})
 	slog.Debug("Nearby drivers found", slog.String("ride_id", req.RideID), slog.Int("count", len(nearbyDrivers)))
@@ -211,6 +208,7 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		}
 
 		payload, err := json.Marshal(offer)
+
 		if err != nil {
 			return err
 		}
