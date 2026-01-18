@@ -575,6 +575,9 @@ SET
     updated_at = NOW()
 WHERE
     id = $2
+    AND driver_id IS NULL
+    AND status IN ('REQUESTED', 'MATCHED')
+    AND (cancelled_at IS NULL OR cancelled_at > NOW())
 `
 
 type UpdateRideMatchedParams struct {
@@ -582,9 +585,12 @@ type UpdateRideMatchedParams struct {
 	ID       uuid.UUID
 }
 
-func (q *Queries) UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) error {
-	_, err := q.db.Exec(ctx, updateRideMatched, arg.DriverID, arg.ID)
-	return err
+func (q *Queries) UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) (rowsAffected int64, err error) {
+	result, err := q.db.Exec(ctx, updateRideMatched, arg.DriverID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateRideStarted = `-- name: UpdateRideStarted :exec

@@ -22,18 +22,20 @@ import (
 // type RideEventPublisher = mq.RideEventPublisher
 
 type RideService struct {
-	queries   *sqlc.Queries
-	db        *pgxpool.Pool
-	publisher *mq.Publisher
-	consumer  *amqp091.Connection
+	queries      *sqlc.Queries
+	db           *pgxpool.Pool
+	publisher    *mq.Publisher
+	consumer     *amqp091.Connection
+	stateMachine *RideStateMachine
 }
 
 func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection) *RideService {
 	return &RideService{
-		db:        db,
-		queries:   queries,
-		publisher: publisher,
-		consumer:  consumer,
+		db:           db,
+		queries:      queries,
+		publisher:    publisher,
+		consumer:     consumer,
+		stateMachine: &RideStateMachine{},
 	}
 }
 
@@ -387,9 +389,67 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 	}, nil
 }
 
-func (s *RideService) StartTicker(ctx context.Context) {
-	ticker := conc.NewTicker()
-	ticker.Start(ctx, 10 * time.Second, func() {
-		s.queries.CancelRidesByTimeout(ctx)
+// UpdateRideStatusValidated updates ride status with state machine validation
+func (s *RideService) UpdateRideStatusValidated(ctx context.Context, rideID uuid.UUID, newStatus core.RideStatus) error {
+	// Get current ride state
+	ride, err := s.queries.GetRideByID(ctx, rideID)
+	if err != nil {
+		return fmt.Errorf("failed to get ride: %w", err)
+	}
+
+	// Parse current status
+	var currentStatus core.RideStatus
+	if ride.Status != nil {
+		currentStatus, err = ParseRideStatus(*ride.Status)
+		if err != nil {
+			return fmt.Errorf("invalid current status: %w", err)
+		}
+	} else {
+		return fmt.Errorf("ride has no status")
+	}
+
+	// Validate transition with driver check
+	if err := s.stateMachine.ValidateTransitionWithDriver(currentStatus, newStatus, ride.DriverID); err != nil {
+		return err
+	}
+
+	// Perform the update
+	newStatusStr := newStatus.String()
+	return s.queries.UpdateRideStatus(ctx, sqlc.UpdateRideStatusParams{
+		Status: &newStatusStr,
+		ID:     rideID,
+	})
+}
+
+// UpdateRideDriverValidated updates ride driver and status with state machine validation
+func (s *RideService) UpdateRideDriverValidated(ctx context.Context, rideID uuid.UUID, driverID uuid.UUID, newStatus core.RideStatus) error {
+	// Get current ride state
+	ride, err := s.queries.GetRideByID(ctx, rideID)
+	if err != nil {
+		return fmt.Errorf("failed to get ride: %w", err)
+	}
+
+	// Parse current status
+	var currentStatus core.RideStatus
+	if ride.Status != nil {
+		currentStatus, err = ParseRideStatus(*ride.Status)
+		if err != nil {
+			return fmt.Errorf("invalid current status: %w", err)
+		}
+	} else {
+		return fmt.Errorf("ride has no status")
+	}
+
+	// Validate transition with driver check
+	if err := s.stateMachine.ValidateTransitionWithDriver(currentStatus, newStatus, &driverID); err != nil {
+		return err
+	}
+
+	// Perform the update
+	newStatusStr := newStatus.String()
+	return s.queries.UpdateRideDriver(ctx, sqlc.UpdateRideDriverParams{
+		ID:       rideID,
+		DriverID: &driverID,
+		Status:   &newStatusStr,
 	})
 }
