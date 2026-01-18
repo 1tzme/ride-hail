@@ -20,7 +20,7 @@ func createTestDriver(t *testing.T, ctx context.Context, queries *sqlc.Queries, 
 	name string, lat, lng float64, rating float64, vehicleType string, goOnline bool,
 ) uuid.UUID {
 	authService := auth.NewAuthService(*queries)
-	email := "driver_match_" + name + "_" + time.Now().Format("20060102150405") + "@example.com"
+	email := "driver_match_" + name + "_" + time.Now().Format("20060102150405.000000") + "@example.com"
 
 	token, err := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    email,
@@ -52,7 +52,7 @@ func createTestDriver(t *testing.T, ctx context.Context, queries *sqlc.Queries, 
 
 	err = driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LIC" + name + time.Now().Format("20060102150405"),
+		LicenseNumber: "LIC" + name + time.Now().Format("20060102150405.000000"),
 		VehicleType:   vehicleType,
 		VehicleAttrs:  vehicleAttrs,
 	})

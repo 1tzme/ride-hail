@@ -42,7 +42,7 @@ func TestIntegration_RealTimeLocationTracking(t *testing.T) {
 	// Use infra.Publisher directly
 
 	// Create driver
-	driverEmail := "driver_location_" + time.Now().Format("20060102150405") + "@example.com"
+	driverEmail := "driver_location_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	driverToken, err := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    driverEmail,
 		Password: "TestPass123!",
@@ -71,7 +71,7 @@ func TestIntegration_RealTimeLocationTracking(t *testing.T) {
 
 	err = driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LICLOC" + time.Now().Format("20060102150405"),
+		LicenseNumber: "LICLOC" + time.Now().Format("20060102150405.000000"),
 		VehicleType:   "ECONOMY",
 		VehicleAttrs:  vehicleAttrs,
 	})
@@ -171,7 +171,7 @@ func TestIntegration_LocationUpdatesDuringRide(t *testing.T) {
 	// Use infra.Publisher directly
 
 	// Create passenger
-	passengerEmail := "passenger_loc_" + time.Now().Format("20060102150405") + "@example.com"
+	passengerEmail := "passenger_loc_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	passengerToken, _ := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    passengerEmail,
 		Password: "TestPass123!",
@@ -181,7 +181,7 @@ func TestIntegration_LocationUpdatesDuringRide(t *testing.T) {
 	passengerID := passengerClaims.UserID
 
 	// Create driver
-	driverEmail := "driver_loc_" + time.Now().Format("20060102150405") + "@example.com"
+	driverEmail := "driver_loc_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	driverToken, _ := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    driverEmail,
 		Password: "TestPass123!",
@@ -205,7 +205,7 @@ func TestIntegration_LocationUpdatesDuringRide(t *testing.T) {
 
 	driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LICRIDELOC" + time.Now().Format("20060102150405"),
+		LicenseNumber: "LICRIDELOC" + time.Now().Format("20060102150405.000000"),
 		VehicleType:   "ECONOMY",
 		VehicleAttrs:  vehicleAttrs,
 	})
@@ -306,7 +306,7 @@ func TestIntegration_LocationHistoryPersistence(t *testing.T) {
 	// Use infra.Publisher directly
 
 	// Create driver
-	driverEmail := "driver_history_" + time.Now().Format("20060102150405") + "@example.com"
+	driverEmail := "driver_history_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	driverToken, _ := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    driverEmail,
 		Password: "TestPass123!",
@@ -328,7 +328,7 @@ func TestIntegration_LocationHistoryPersistence(t *testing.T) {
 
 	driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LICHIST" + time.Now().Format("20060102150405"),
+		LicenseNumber: "LICHIST" + time.Now().Format("20060102150405.000000"),
 		VehicleType:   "ECONOMY",
 		VehicleAttrs:  vehicleAttrs,
 	})
@@ -390,7 +390,7 @@ func TestIntegration_LocationAccuracyAndMetadata(t *testing.T) {
 	// Use infra.Publisher directly
 
 	// Create driver
-	driverEmail := "driver_metadata_" + time.Now().Format("20060102150405") + "@example.com"
+	driverEmail := "driver_metadata_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	driverToken, _ := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    driverEmail,
 		Password: "TestPass123!",
@@ -412,7 +412,7 @@ func TestIntegration_LocationAccuracyAndMetadata(t *testing.T) {
 
 	driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LICMETA" + time.Now().Format("20060102150405"),
+		LicenseNumber: "LICMETA" + time.Now().Format("20060102150405.000000"),
 		VehicleType:   "ECONOMY",
 		VehicleAttrs:  vehicleAttrs,
 	})

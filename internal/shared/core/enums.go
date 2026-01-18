@@ -16,9 +16,9 @@ func (rs RideStatus) String() string {
 	return []string{
 		"REQUESTED",
 		"MATCHED",
-		"ENROUTE",
+		"EN_ROUTE",
 		"ARRIVED",
-		"INPROGRESS",
+		"IN_PROGRESS",
 		"COMPLETED",
 		"CANCELLED",
 	}[rs]

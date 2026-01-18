@@ -9,8 +9,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"ride-hail/pkg/uuid"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getActiveRidesCount = `-- name: GetActiveRidesCount :one
@@ -66,7 +67,7 @@ type GetActiveRidesPaginatedRow struct {
 	RideNumber           string
 	Status               *string
 	PassengerID          uuid.UUID
-	DriverID             uuid.UUID
+	DriverID             *uuid.UUID
 	StartedAt            *time.Time
 	RequestedAt          *time.Time
 	PassengerEmail       pgtype.Text

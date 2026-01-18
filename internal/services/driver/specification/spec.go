@@ -16,6 +16,7 @@ import (
 var (
 	ErrDriverAlreadyOnline  = appErrors.NewConflictError("driver already online")
 	ErrDriverAlreadyOffline = appErrors.NewConflictError("driver already offline")
+	ErrDriverHasActiveRide  = appErrors.NewConflictError("driver has an active ride and cannot go offline")
 )
 
 type DriverSpecification struct {
@@ -58,13 +59,27 @@ func (s *DriverSpecification) Offline(ctx context.Context, driverID uuid.UUID) e
 		return ErrDriverAlreadyOffline
 	}
 
+	// Check if driver has an active ride
 	_, err = s.queries.GetActiveRideByDriver(ctx, driverID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+		// No active ride, continue to check driver status
+	} else if err != nil {
 		return fmt.Errorf("something went wrong, sorry")
+	} else {
+		// Driver has an active ride
+		return ErrDriverHasActiveRide
 	}
+
+	// Check driver status - cannot go offline if BUSY or EN_ROUTE
+	driver, err := s.queries.GetDriverByID(ctx, driverID)
+	if err != nil {
+		return fmt.Errorf("failed to get driver status: %w", err)
+	}
+
+	if driver.Status == "BUSY" || driver.Status == "EN_ROUTE" {
+		return ErrDriverHasActiveRide
+	}
+
 	return nil
 }
 

@@ -323,6 +323,18 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 		return CancelRideResponse{}, fmt.Errorf("failed to create ride event: %w", err)
 	}
 
+	// If ride had a driver, return driver to AVAILABLE status
+	if ride.DriverID != nil && !ride.DriverID.IsZero() {
+		err = qTx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
+			Status: core.DriverStatusAvailable.String(),
+			ID:     *ride.DriverID,
+		})
+		if err != nil {
+			// Log warning but don't fail the cancellation
+			log.Printf("Warning: failed to update driver status after cancellation: %v", err)
+		}
+	}
+
 	// Commit transaction
 	err = tx.Commit(ctx)
 	if err != nil {

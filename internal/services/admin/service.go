@@ -178,8 +178,8 @@ func (s *AdminService) GetActiveRides(ctx context.Context, page, pageSize int) (
 			DestinationAddress: ptrToString(row.DestinationAddress),
 		}
 
-		// Check if DriverID is not zero UUID
-		if row.DriverID.String() != "00000000-0000-0000-0000-000000000000" {
+		// Check if DriverID is not nil
+		if row.DriverID != nil {
 			driverID := row.DriverID.String()
 			ride.DriverID = &driverID
 		}

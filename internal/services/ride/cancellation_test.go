@@ -95,9 +95,18 @@ func TestIntegration_CancelRideAtMatched(t *testing.T) {
 
 	rideID, _ := uuid.FromString(resp.RideID)
 
-	// Match driver to ride manually (no UpdateRideStatusMatched query exists)
-	// In production, this would be done by the matching service
-	// For this test, we'll just set driver status to simulate matching
+	// Match driver to ride (update ride with driver_id and status)
+	status := core.RideStatusMatched.String()
+	err = queries.UpdateRideDriver(ctx, sqlc.UpdateRideDriverParams{
+		ID:       rideID,
+		DriverID: &driverID,
+		Status:   &status,
+	})
+	if err != nil {
+		t.Fatalf("Failed to match driver to ride: %v", err)
+	}
+
+	// Update driver status to EN_ROUTE
 	err = queries.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
 		Status: core.DriverStatusEnRoute.String(),
 		ID:     driverID,
