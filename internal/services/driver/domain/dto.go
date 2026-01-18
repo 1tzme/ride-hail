@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"ride-hail/internal/shared/validation"
 	"ride-hail/pkg/uuid"
 )
 
@@ -18,15 +19,14 @@ func (r *RegisterDriverInput) Validate() error {
 	if r.UserID.IsZero() {
 		return errors.New("user_id is required")
 	}
-	if r.LicenseNumber == "" {
-		return errors.New("license_number is required")
+	if err := validation.ValidateRequired("license_number", r.LicenseNumber); err != nil {
+		return err
 	}
-	if r.VehicleType == "" {
-		return errors.New("vehicle_type is required")
+	if err := validation.ValidateRequired("vehicle_type", r.VehicleType); err != nil {
+		return err
 	}
-	validTypes := map[string]bool{"ECONOMY": true, "PREMIUM": true, "XL": true}
-	if !validTypes[r.VehicleType] {
-		return errors.New("invalid vehicle_type: must be ECONOMY, PREMIUM, or XL")
+	if err := validation.ValidateOneOf("vehicle_type", r.VehicleType, []string{"ECONOMY", "PREMIUM", "XL"}); err != nil {
+		return err
 	}
 	return nil
 }
@@ -38,13 +38,7 @@ type OnlineRequest struct {
 }
 
 func (r *OnlineRequest) Validate() error {
-	if r.Latitude < -90 || r.Latitude > 90 {
-		return errors.New("invalid latitude: must be between -90 and 90")
-	}
-	if r.Longitude < -180 || r.Longitude > 180 {
-		return errors.New("invalid longitude: must be betwee -180 and 180")
-	}
-	return nil
+	return validation.ValidateCoordinates(r.Latitude, r.Longitude)
 }
 
 type LocationUpdateRequest struct {
@@ -58,20 +52,17 @@ type LocationUpdateRequest struct {
 }
 
 func (r *LocationUpdateRequest) Validate() error {
-	if r.Latitude < -90 || r.Latitude > 90 {
-		return errors.New("invalid latitude: must be between -90 and 90")
+	if err := validation.ValidateCoordinates(r.Latitude, r.Longitude); err != nil {
+		return err
 	}
-	if r.Longitude < -180 || r.Longitude > 180 {
-		return errors.New("invalid longitude: must be between -180 and 180")
+	if err := validation.ValidatePositive("accuracy_meters", r.AccuracyMeters); err != nil {
+		return err
 	}
-	if r.AccuracyMeters < 0 {
-		return errors.New("accuracy_meters cannot be negative")
+	if err := validation.ValidatePositive("speed_kmh", r.SpeedKmh); err != nil {
+		return err
 	}
-	if r.SpeedKmh < 0 {
-		return errors.New("speed_kmh cannot be negative")
-	}
-	if r.HeadingDegrees < 0 || r.HeadingDegrees > 360 {
-		return errors.New("heading_degrees must be between 0 and 360")
+	if err := validation.ValidateRange("heading_degrees", r.HeadingDegrees, 0, 360); err != nil {
+		return err
 	}
 	return nil
 }
@@ -84,16 +75,10 @@ type StartRideRequest struct {
 }
 
 func (r *StartRideRequest) Validate() error {
-	if r.RideID == "" {
-		return errors.New("ride_id is required")
+	if err := validation.ValidateRequired("ride_id", r.RideID); err != nil {
+		return err
 	}
-	if r.Latitude < -90 || r.Latitude > 90 {
-		return errors.New("invalid latitude")
-	}
-	if r.Longitude < -180 || r.Longitude > 180 {
-		return errors.New("invalid longitude")
-	}
-	return nil
+	return validation.ValidateCoordinates(r.Latitude, r.Longitude)
 }
 
 type CompleteRideRequest struct {
@@ -109,17 +94,14 @@ func (r *CompleteRideRequest) Validate() error {
 	if r.RideID.IsZero() {
 		return errors.New("ride_id is required")
 	}
-	if r.FinalLatitude < -90 || r.FinalLatitude > 90 {
-		return errors.New("invalid final latitude")
+	if err := validation.ValidateCoordinates(r.FinalLatitude, r.FinalLongitude); err != nil {
+		return err
 	}
-	if r.FinalLongitude < -180 || r.FinalLongitude > 180 {
-		return errors.New("invalid final longitude")
+	if err := validation.ValidatePositive("actual_distance_km", r.ActualDistanceKm); err != nil {
+		return err
 	}
-	if r.ActualDistanceKm < 0 {
-		return errors.New("actual_distance_km cannot be negative")
-	}
-	if r.ActualDurationMinutes < 0 {
-		return errors.New("actual_duration_minutes cannot be negative")
+	if err := validation.ValidatePositiveInt("actual_duration_minutes", r.ActualDurationMinutes); err != nil {
+		return err
 	}
 	return nil
 }

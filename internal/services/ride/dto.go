@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"ride-hail/internal/shared/types"
+	"ride-hail/internal/shared/validation"
 	"ride-hail/pkg/uuid"
 )
 
@@ -21,33 +22,22 @@ type CreateRideRequest struct {
 }
 
 func (r *CreateRideRequest) Validate() error {
-	validTypes := map[string]bool{
-		"ECONOMY": true,
-		"PREMIUM": true,
-		"XL":      true,
-	}
-	if !validTypes[r.VehicleType] {
-		return fmt.Errorf("invalid vehicle_type: must be ECONOMY, PREMIUM, or XL")
+	if err := validation.ValidateOneOf("vehicle_type", r.VehicleType, []string{"ECONOMY", "PREMIUM", "XL"}); err != nil {
+		return err
 	}
 
-	if r.PickupLat < -90 || r.PickupLat > 90 {
-		return fmt.Errorf("pickup_latitude must be between -90 and 90")
+	if err := validation.ValidateCoordinates(r.PickupLat, r.PickupLng); err != nil {
+		return fmt.Errorf("pickup: %w", err)
 	}
-	if r.PickupLng < -180 || r.PickupLng > 180 {
-		return fmt.Errorf("pickup_longitude must be between -180 and 180")
-	}
-	if r.DestLat < -90 || r.DestLat > 90 {
-		return fmt.Errorf("destination_latitude must be between -90 and 90")
-	}
-	if r.DestLng < -180 || r.DestLng > 180 {
-		return fmt.Errorf("destination_longitude must be between -180 and 180")
+	if err := validation.ValidateCoordinates(r.DestLat, r.DestLng); err != nil {
+		return fmt.Errorf("destination: %w", err)
 	}
 
-	if r.PickupAddress == "" {
-		return fmt.Errorf("pickup_address is required")
+	if err := validation.ValidateRequired("pickup_address", r.PickupAddress); err != nil {
+		return err
 	}
-	if r.DestAddress == "" {
-		return fmt.Errorf("destination_address is required")
+	if err := validation.ValidateRequired("destination_address", r.DestAddress); err != nil {
+		return err
 	}
 
 	if r.PickupLat == r.DestLat && r.PickupLng == r.DestLng {
@@ -63,11 +53,11 @@ type CancelRideRequest struct {
 }
 
 func (r *CancelRideRequest) Validate() error {
-	if r.Reason == "" {
-		return fmt.Errorf("cancellation reason is required")
+	if err := validation.ValidateRequired("reason", r.Reason); err != nil {
+		return fmt.Errorf("cancellation %w", err)
 	}
-	if len(r.Reason) > 500 {
-		return fmt.Errorf("reason too long (max 500 characters)")
+	if err := validation.ValidateMaxLength("reason", r.Reason, 500); err != nil {
+		return err
 	}
 	return nil
 }
