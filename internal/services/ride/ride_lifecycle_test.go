@@ -48,7 +48,7 @@ func setupRideTest(t *testing.T) (
 	authService := auth.NewAuthService(*queries)
 
 	// Create passenger
-	passengerEmail := "passenger_ride_" + time.Now().Format("20060102150405") + "@example.com"
+	passengerEmail := "passenger_ride_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	passengerToken, err := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    passengerEmail,
 		Password: "TestPass123!",
@@ -70,7 +70,7 @@ func setupRideTest(t *testing.T) (
 	passengerID := passengerClaims.UserID
 
 	// Create driver
-	driverEmail := "driver_ride_" + time.Now().Format("20060102150405") + "@example.com"
+	driverEmail := "driver_ride_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	driverToken, err := authService.SignUp(ctx, auth.RegisterInput{
 		Email:    driverEmail,
 		Password: "TestPass123!",
@@ -106,7 +106,7 @@ func setupRideTest(t *testing.T) (
 
 	err = driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LICRIDE" + time.Now().Format("20060102150405"),
+		LicenseNumber: "LICRIDE" + time.Now().Format("20060102150405.000000"),
 		VehicleType:   "ECONOMY",
 		VehicleAttrs:  vehicleAttrs,
 	})

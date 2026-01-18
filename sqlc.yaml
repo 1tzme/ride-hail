@@ -7,6 +7,7 @@ overrides:
         go_type:
           import: "ride-hail/pkg/uuid"
           type: "UUID"
+          pointer: true
       - db_type: "uuid"
         go_type:
           import: "ride-hail/pkg/uuid"

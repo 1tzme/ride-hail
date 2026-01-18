@@ -38,7 +38,7 @@ func setupDriverTest(t *testing.T) (*sqlc.Queries, *driver.DriverService, uuid.U
 	authService := auth.NewAuthService(*queries)
 
 	// Create test driver user
-	email := "driver_status_test_" + time.Now().Format("20060102150405") + "@example.com"
+	email := "driver_status_test_" + time.Now().Format("20060102150405.000000") + "@example.com"
 	password := "TestPass123!"
 
 	token, err := authService.SignUp(ctx, auth.RegisterInput{
@@ -77,7 +77,7 @@ func setupDriverTest(t *testing.T) (*sqlc.Queries, *driver.DriverService, uuid.U
 
 	err = driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
 		UserID:        driverID,
-		LicenseNumber: "LIC" + time.Now().Format("20060102150405"),
+		LicenseNumber: "LIC" + time.Now().Format("20060102150405.000000"),
 		VehicleType:   "ECONOMY",
 		VehicleAttrs:  vehicleAttrs,
 	})
