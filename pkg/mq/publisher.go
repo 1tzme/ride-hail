@@ -2,6 +2,7 @@ package mq
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -126,4 +127,21 @@ func (p *Publisher) Close() error {
 		w.channel.Close()
 	}
 	return nil
+}
+
+// PublishRideStatus publishes a ride status update event to the ride_topic exchange
+func (p *Publisher) PublishRideStatus(ctx context.Context, status string, message map[string]interface{}) error {
+	body, err := json.Marshal(message)
+	if err != nil {
+		return fmt.Errorf("failed to marshal message: %w", err)
+	}
+
+	return p.Publish(ctx, PublishArgs{
+		Exchange: "ride_topic",
+		RouteKey: fmt.Sprintf("ride.status.%s", status),
+		Message: amqp.Publishing{
+			ContentType: "application/json",
+			Body:        body,
+		},
+	})
 }
