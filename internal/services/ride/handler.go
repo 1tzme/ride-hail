@@ -155,6 +155,16 @@ func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check if user exists and has PASSENGER role
+	user, err := h.service.queries.GetUserByID(r.Context(), id)
+	if err != nil {
+		http.Error(w, "user not found", http.StatusNotFound)
+		return
+	}
+	if user.Role != core.UserRolePassenger.String() {
+		http.Error(w, "only passengers can connect to ride websocket", http.StatusForbidden)
+		return
+	}
 
 	h.manager.ServeWS(w, r,id)
 }

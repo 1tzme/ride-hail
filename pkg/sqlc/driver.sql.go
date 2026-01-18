@@ -486,6 +486,56 @@ func (q *Queries) GetDriverCurrentLocation(ctx context.Context, entityID uuid.UU
 	return i, err
 }
 
+const getRideByDriverAndID = `-- name: GetRideByDriverAndID :one
+SELECT
+    id,
+    ride_number,
+    passenger_id,
+    driver_id,
+    vehicle_type,
+    status,
+    estimated_fare,
+    estimated_distance_km,
+    estimated_duration_minutes
+FROM rides
+WHERE id = $1 AND driver_id = $2
+LIMIT 1
+`
+
+type GetRideByDriverAndIDParams struct {
+	ID       uuid.UUID
+	DriverID uuid.UUID
+}
+
+type GetRideByDriverAndIDRow struct {
+	ID                       uuid.UUID
+	RideNumber               string
+	PassengerID              uuid.UUID
+	DriverID                 uuid.UUID
+	VehicleType              *string
+	Status                   *string
+	EstimatedFare            pgtype.Numeric
+	EstimatedDistanceKm      pgtype.Numeric
+	EstimatedDurationMinutes pgtype.Int4
+}
+
+func (q *Queries) GetRideByDriverAndID(ctx context.Context, arg GetRideByDriverAndIDParams) (GetRideByDriverAndIDRow, error) {
+	row := q.db.QueryRow(ctx, getRideByDriverAndID, arg.ID, arg.DriverID)
+	var i GetRideByDriverAndIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.RideNumber,
+		&i.PassengerID,
+		&i.DriverID,
+		&i.VehicleType,
+		&i.Status,
+		&i.EstimatedFare,
+		&i.EstimatedDistanceKm,
+		&i.EstimatedDurationMinutes,
+	)
+	return i, err
+}
+
 const markDriverCoordinatesAsOld = `-- name: MarkDriverCoordinatesAsOld :exec
 UPDATE coordinates
 SET

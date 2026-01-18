@@ -37,10 +37,12 @@ type Querier interface {
 	GetDriverByID(ctx context.Context, id uuid.UUID) (Driver, error)
 	GetDriverCurrentLocation(ctx context.Context, entityID uuid.UUID) (Coordinate, error)
 	GetDriverDistributionByVehicleType(ctx context.Context) ([]GetDriverDistributionByVehicleTypeRow, error)
+	GetRideByDriverAndID(ctx context.Context, arg GetRideByDriverAndIDParams) (GetRideByDriverAndIDRow, error)
 	GetRideByID(ctx context.Context, id uuid.UUID) (GetRideByIDRow, error)
 	GetTodayRevenue(ctx context.Context) (interface{}, error)
 	GetTodayRidesCount(ctx context.Context) (int64, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	IncrementRideCounter(ctx context.Context, date time.Time) (RideCounter, error)
 	MarkDriverCoordinatesAsOld(ctx context.Context, entityID uuid.UUID) error
 	UpdateDriverRide(ctx context.Context, id uuid.UUID) error

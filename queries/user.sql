@@ -23,3 +23,17 @@ SELECT
     attrs
 FROM users
 WHERE email = $1;
+
+-- name: GetUserByID :one
+SELECT
+    id,
+    created_at,
+    updated_at,
+    email,
+    role,
+    status,
+    password_hash,
+    salt,
+    attrs
+FROM users
+WHERE id = $1;

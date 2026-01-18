@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"ride-hail/pkg/uuid"
 )
 
 const createUser = `-- name: CreateUser :one
@@ -72,6 +74,38 @@ WHERE email = $1
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.PasswordHash,
+		&i.Salt,
+		&i.Attrs,
+	)
+	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT
+    id,
+    created_at,
+    updated_at,
+    email,
+    role,
+    status,
+    password_hash,
+    salt,
+    attrs
+FROM users
+WHERE id = $1
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i User
 	err := row.Scan(
 		&i.ID,
