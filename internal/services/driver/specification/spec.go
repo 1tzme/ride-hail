@@ -103,37 +103,17 @@ func (s *DriverSpecification) UpdateLocation(ctx context.Context, arg domain.Loc
 	return nil
 }
 
-func (s *DriverSpecification) StartRide(ctx context.Context, arg domain.StartRideInput) error {
+func (s *DriverSpecification) StartRide(ctx context.Context, req domain.StartRideRequest) error {
+	if err := req.Validate(); err != nil {
+		return appErrors.NewInvalidInputError(err.Error())
+	}
 
 	return nil
 }
 
-func (s *DriverSpecification) CompleteRide(ctx context.Context, arg domain.CompleteRideInput) error {
-	if arg.DriverID.IsZero() {
-		return appErrors.NewInvalidInputError("driver_id is required")
-	}
-	if arg.RideID.IsZero() {
-		return appErrors.NewInvalidInputError("ride_id is required")
-	}
-	if arg.FinalLatitude < -90 || arg.FinalLatitude > 90 {
-		return appErrors.NewInvalidInputError("invalid final latitude")
-	}
-	if arg.FinalLongitude < -180 || arg.FinalLongitude > 180 {
-		return appErrors.NewInvalidInputError("invalid final longitude")
-	}
-	if arg.ActualDistanceKm < 0 {
-		return appErrors.NewInvalidInputError("actual_distance_km cannot be negative")
-	}
-	if arg.ActualDurationMinutes < 0 {
-		return appErrors.NewInvalidInputError("actual_duration_minutes cannot be negative")
-	}
-
-	_, err := s.queries.GetCurrentDriverSession(ctx, arg.DriverID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrDriverAlreadyOffline
-	}
-	if err != nil {
-		return err
+func (s *DriverSpecification) CompleteRide(ctx context.Context, req domain.CompleteRideRequest) error {
+	if err := req.Validate(); err != nil {
+		return appErrors.NewInvalidInputError(err.Error())
 	}
 
 	return nil

@@ -84,16 +84,11 @@ func TestIntegration_CompleteE2EWorkflowWithLocationTracking(t *testing.T) {
 	driverClaims, _ := authService.ParseToken(driverToken)
 	driverID := driverClaims.UserID
 
-	err = driverService.RegisterDriver(ctx, domain.RegisterDriverInput{
-		UserID:        driverID,
-		LicenseNumber: "LICE2E" + timestamp,
-		VehicleType:   "ECONOMY",
-		VehicleAttrs: map[string]any{
-			"vehicle_make":  "Toyota",
-			"vehicle_model": "Camry",
-			"vehicle_color": "White",
-			"vehicle_plate": "KZ 999 E2E",
-		},
+	err = driverService.RegisterDriver(ctx, driverID, "LICE2E"+timestamp, "ECONOMY", map[string]any{
+		"vehicle_make":  "Toyota",
+		"vehicle_model": "Camry",
+		"vehicle_color": "White",
+		"vehicle_plate": "KZ 999 E2E",
 	})
 	if err != nil {
 		t.Fatalf("Failed to register driver: %v", err)

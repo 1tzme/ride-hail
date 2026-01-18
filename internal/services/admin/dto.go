@@ -1,6 +1,10 @@
 package admin
 
-import "time"
+import (
+	"time"
+
+	"ride-hail/internal/shared/types"
+)
 
 type OverviewResponse struct {
 	Timestamp          time.Time      `json:"timestamp"`
@@ -43,17 +47,12 @@ type ActiveRide struct {
 	DestinationAddress    string     `json:"destination_address"`
 	StartedAt             *time.Time `json:"started_at,omitempty"`
 	EstimatedCompletion   *time.Time `json:"estimated_completion,omitempty"`
-	CurrentDriverLocation *Location  `json:"current_driver_location,omitempty"`
-	DistanceCompletedKm   float64    `json:"distance_completed_km"`
-	DistanceRemainingKm   float64    `json:"distance_remaining_km"`
+	CurrentDriverLocation *types.Location `json:"current_driver_location,omitempty"`
+	DistanceCompletedKm   float64         `json:"distance_completed_km"`
+	DistanceRemainingKm   float64         `json:"distance_remaining_km"`
 }
 
-type Location struct {
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-}
+// Location is an alias for the shared types.Location
+type Location = types.Location
 
-type ErrorResponse struct {
-	Error   string `json:"error"`
-	Message string `json:"message"`
-}
+// Note: ErrorResponse removed - use internal/shared/errors.ErrorResponse instead

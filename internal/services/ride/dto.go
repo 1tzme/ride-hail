@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"ride-hail/internal/shared/core"
+	"ride-hail/internal/shared/types"
 	"ride-hail/pkg/uuid"
 )
 
@@ -81,9 +81,12 @@ type RideResponse struct {
 	EstimatedDuration int       `json:"estimated_duration_minutes,omitempty"`
 	EstimatedDistance float64   `json:"estimated_distance_km,omitempty"`
 	RequestedAt       time.Time `json:"requested_at"`
-	PickupLocation    Location  `json:"pickup_location,omitempty"`
-	DestLocation      Location  `json:"destination_location,omitempty"`
+	PickupLocation types.Location `json:"pickup_location,omitempty"`
+	DestLocation   types.Location `json:"destination_location,omitempty"`
 }
+
+// Location is an alias for the shared types.Location
+type Location = types.Location
 
 type CancelRideResponse struct {
 	RideID      uuid.UUID `json:"ride_id"`
@@ -92,51 +95,5 @@ type CancelRideResponse struct {
 	Message     string    `json:"message"`
 }
 
-type Location struct {
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Address   string  `json:"address"`
-}
+// Note: ErrorResponse removed - use internal/shared/errors.ErrorResponse instead
 
-type ErrorResponse struct {
-	Error   string `json:"error"`
-	Message string `json:"message,omitempty"`
-}
-
-type SuccessResponse struct {
-	Message string      `json:"message"`
-	Data    interface{} `json:"data,omitempty"`
-}
-
-type CreateRideInput struct {
-	PassengerID   uuid.UUID
-	VehicleType   string
-	PickupLat     float64
-	PickupLng     float64
-	PickupAddress string
-	DestLat       float64
-	DestLng       float64
-	DestAddress   string
-}
-
-type CancelRideInput struct {
-	RideID uuid.UUID
-	Reason string
-}
-
-type RideOutput struct {
-	ID                string
-	RideNumber        string
-	Status            core.RideStatus
-	VehicleType       string
-	EstimatedFare     float64
-	EstimatedDuration int
-	EstimatedDistance float64
-	RequestedAt       time.Time
-	PickupLat         float64
-	PickupLng         float64
-	PickupAddress     string
-	DestLat           float64
-	DestLng           float64
-	DestAddress       string
-}

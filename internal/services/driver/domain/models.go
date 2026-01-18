@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"ride-hail/internal/shared/core"
+	"ride-hail/internal/shared/types"
 	"ride-hail/pkg/uuid"
 )
 
@@ -19,9 +20,9 @@ type Driver struct {
 	SessionID     uuid.UUID
 }
 
+// Location is an alias for the shared types.Location but with additional fields
 type Location struct {
-	Latitude       float64
-	Longitude      float64
+	types.Location
 	AccuracyMeters float64
 	SpeedKmh       float64
 	HeadingDegrees float64

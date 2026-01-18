@@ -90,12 +90,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 	}
 	userID := claims.UserID
 
-	if err := h.service.RegisterDriver(r.Context(), domain.RegisterDriverInput{
-		UserID:        userID,
-		LicenseNumber: input.LicenseNumber,
-		VehicleType:   input.VehicleType,
-		VehicleAttrs:  input.VehicleAttrs,
-	}); err != nil {
+	if err := h.service.RegisterDriver(r.Context(), userID, input.LicenseNumber, input.VehicleType, input.VehicleAttrs); err != nil {
 		http.Error(w, "failed to create driver record: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -315,22 +310,14 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid driver_id", http.StatusBadRequest)
 		return
 	}
-	rideID, err := uuid.FromString(input.RideID)
-	if err != nil {
-		http.Error(w, "invalid ride_id", http.StatusBadRequest)
-		return
-	}
+	input.DriverID = driverID
 
-	if err := h.service.StartRide(r.Context(), domain.StartRideInput{
-		DriverID:  driverID,
-		RideID:    rideID,
-		Latitude:  input.Latitude,
-		Longitude: input.Longitude,
-	}); err != nil {
+	if err := h.service.StartRide(r.Context(), input); err != nil {
 		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
 		return
 	}
 
+	rideID, _ := uuid.FromString(input.RideID)
 	writeJSON(w, http.StatusOK, domain.StartRideResponse{
 		RideID:    rideID.String(),
 		Status:    core.DriverStatusBusy.String(),
@@ -380,15 +367,9 @@ func (h *handler) complete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid driver_id", http.StatusBadRequest)
 		return
 	}
+	input.DriverID = driverID
 
-	if err := h.service.Complete(r.Context(), domain.CompleteRideInput{
-		DriverID:              driverID,
-		RideID:                input.RideID,
-		FinalLatitude:         input.FinalLatitude,
-		FinalLongitude:        input.FinalLongitude,
-		ActualDistanceKm:      input.ActualDistanceKm,
-		ActualDurationMinutes: input.ActualDurationMinutes,
-	}); err != nil {
+	if err := h.service.Complete(r.Context(), input); err != nil {
 		http.Error(w, err.Error(), appErrors.GetStatusCode(err))
 		return
 	}

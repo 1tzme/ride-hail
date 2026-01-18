@@ -77,7 +77,8 @@ func (r *LocationUpdateRequest) Validate() error {
 }
 
 type StartRideRequest struct {
-	RideID    string `json:"ride_id"`
+	DriverID  uuid.UUID `json:"-"` // Set from path, not request body
+	RideID    string    `json:"ride_id"`
 	Latitude  float64   `json:"latitude"`
 	Longitude float64   `json:"longitude"`
 }
@@ -96,6 +97,7 @@ func (r *StartRideRequest) Validate() error {
 }
 
 type CompleteRideRequest struct {
+	DriverID              uuid.UUID `json:"-"` // Set from path, not request body
 	RideID                uuid.UUID `json:"ride_id"`
 	FinalLatitude         float64   `json:"final_location.latitude"`
 	FinalLongitude        float64   `json:"final_location.longitude"`
@@ -161,69 +163,4 @@ type CompleteRideResponse struct {
 	Message        string    `json:"message"`
 }
 
-type ErrorResponse struct {
-	Error   string `json:"error"`
-	Message string `json:"message"`
-}
-
-type OnlineInput struct {
-	DriverID  uuid.UUID
-	Latitude  float64
-	Longitude float64
-}
-
-type LocationUpdateInput struct {
-	DriverID       uuid.UUID
-	Latitude       float64
-	Longitude      float64
-	AccuracyMeters float64
-	SpeedKmh       float64
-	HeadingDegrees float64
-	RideID         *uuid.UUID
-}
-
-type StartRideInput struct {
-	DriverID  uuid.UUID
-	RideID    uuid.UUID
-	Latitude  float64
-	Longitude float64
-}
-
-type CompleteRideInput struct {
-	DriverID              uuid.UUID
-	RideID                uuid.UUID
-	FinalLatitude         float64
-	FinalLongitude        float64
-	ActualDistanceKm      float64
-	ActualDurationMinutes int
-}
-
-type OnlineOutput struct {
-	SessionID uuid.UUID
-	Status    string
-}
-
-type OfflineOutput struct {
-	SessionID      uuid.UUID
-	DurationHours  float64
-	RidesCompleted int
-	Earnings       float64
-}
-
-type LocationOutput struct {
-	CoordinateID uuid.UUID
-	UpdatedAt    time.Time
-}
-
-type StartRideOutput struct {
-	RideID    uuid.UUID
-	Status    string
-	StartedAt time.Time
-}
-
-type CompleteRideOutput struct {
-	RideID         uuid.UUID
-	Status         string
-	CompletedAt    time.Time
-	DriverEarnings float64
-}
+// Note: ErrorResponse removed - use internal/shared/errors.ErrorResponse instead
