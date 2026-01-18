@@ -11,24 +11,26 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+var AuthMessage []byte = []byte("asdjfklasdjfkadl1233r21kjjqkrwerfsdfjlkjdslkaf")
+
 type ClientList map[*Client]bool
 
 type Client struct {
-	conn           *websocket.Conn
-	manager        *Manager
-	inbound        chan []byte
-	outbound       chan []byte
-	closeOnce      sync.Once
-	id             uuid.UUID
-	authenticated  bool
-	authDeadline   time.Time
-	authMutex      sync.RWMutex
+	conn          *websocket.Conn
+	manager       *Manager
+	inbound       chan []byte
+	outbound      chan []byte
+	closeOnce     sync.Once
+	id            uuid.UUID
+	authenticated bool
+	authDeadline  time.Time
+	authMutex     sync.RWMutex
 }
 
 var (
-	pongWait         = 60 * time.Second
-	pingInterval     = (pongWait * 9) / 10
-	authTimeout      = 5 * time.Second // WebSocket authentication timeout
+	pongWait     = 60 * time.Second
+	pingInterval = (pongWait * 9) / 10
+	authTimeout  = 5 * time.Second
 )
 
 func NewClient(id uuid.UUID, conn *websocket.Conn, manager *Manager) *Client {
@@ -38,7 +40,7 @@ func NewClient(id uuid.UUID, conn *websocket.Conn, manager *Manager) *Client {
 		manager:       manager,
 		inbound:       make(chan []byte),
 		outbound:      make(chan []byte),
-		authenticated: true, // Already authenticated via JWT middleware
+		authenticated: false,
 		authDeadline:  time.Now().Add(authTimeout),
 	}
 }
@@ -50,7 +52,6 @@ func (c *Client) IsAuthenticated() bool {
 	return c.authenticated
 }
 
-// SetAuthenticated marks the client as authenticated
 func (c *Client) SetAuthenticated(auth bool) {
 	c.authMutex.Lock()
 	defer c.authMutex.Unlock()
@@ -72,28 +73,11 @@ func (c *Client) readMessages() {
 		return nil
 	})
 
-	// Authentication timeout checker
-	authTimer := time.NewTimer(authTimeout)
-	defer authTimer.Stop()
-
-	go func() {
-		<-authTimer.C
-		if !c.IsAuthenticated() {
-			slog.Warn("Client authentication timeout", "client_id", c.id)
-			c.close()
-		}
-	}()
-
 	for {
 		_, message, err := c.conn.ReadMessage()
-		slog.Debug("Received message from client", "message", string(message))
+
 		if err != nil {
 			slog.Info("Client disconnected", "client_id", c.id)
-			return
-		}
-		if !c.IsAuthenticated() {
-			slog.Warn("Unauthenticated client attempted to send message", "client_id", c.id)
-			c.close()
 			return
 		}
 
@@ -102,17 +86,36 @@ func (c *Client) readMessages() {
 }
 
 func (c *Client) writeMessages() {
-	c.conn.WriteMessage(websocket.TextMessage,[]byte("connected"))
+	fmt.Println("Starting writeMessages for client:", c.id)
+	c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	_ = c.conn.WriteMessage(websocket.TextMessage, []byte("connected"))
+
 	ticker := time.NewTicker(pingInterval)
+	authTimer := time.NewTimer(authTimeout)
+
 	defer func() {
 		ticker.Stop()
+		if !authTimer.Stop() {
+			select {
+			case <-authTimer.C:
+			default:
+			}
+		}
 		c.close()
 	}()
 
 	for {
 		select {
-		case event, ok := <-c.outbound:
+		case <-authTimer.C:
+			slog.Warn("Authentication timer expired", "client_id", c.id)
+			if !c.IsAuthenticated() {
+				slog.Info("Authentication timeout, closing connection", "client_id", c.id)
+				c.conn.WriteMessage(websocket.CloseMessage, []byte("authentication timeout"))
+				c.conn.Close()
+				return
+			}
 
+		case event, ok := <-c.outbound:
 
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 
@@ -121,11 +124,24 @@ func (c *Client) writeMessages() {
 				return
 			}
 
-			fmt.Println("Sent message to client", "client_id", c.id, "message", string(event))
+			if string(event) == string(AuthMessage) {
+				c.SetAuthenticated(true)
+				if !authTimer.Stop() {
+					select {
+					case <-authTimer.C:
+					default:
+					}
+				}
+				if err := c.conn.WriteMessage(websocket.TextMessage, []byte("authenticated")); err != nil {
+					return
+				}
+				continue
+			}
 
 			if err := c.conn.WriteMessage(websocket.TextMessage, event); err != nil {
 				return
 			}
+
 		case <-ticker.C:
 			c.conn.SetWriteDeadline(time.Now().Add(pingInterval))
 			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {

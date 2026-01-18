@@ -49,7 +49,8 @@ func RideRun(ctx context.Context, config config.Config) error {
 
 	rideEventConsumer := app.RideService.NewRideEventConsumer()
 	wsManager.WithWriteChannel(rideEventConsumer.WriteChannel())
-	wsManager.StartWrite(ctx)
+	rideEventConsumer.SetReadChannel(wsManager.ReadChannel())
+	rideEventConsumer.SetAuthService(app.AuthService)
 
 	// Start ride event consumer
 	g.Go(func() error {
@@ -57,6 +58,11 @@ func RideRun(ctx context.Context, config config.Config) error {
 			slog.Error("Ride event consumer error", slog.String("error", err.Error()))
 			return err
 		}
+		return nil
+	})
+
+	g.Go(func() error {
+		wsManager.StartWrite(gCtx)
 		return nil
 	})
 
