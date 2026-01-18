@@ -57,6 +57,7 @@ select
     id,
     ride_number,
     passenger_id,
+    driver_id,
     vehicle_type,
     status,
     estimated_fare,
@@ -96,3 +97,12 @@ VALUES (@date::date, 1)
 ON CONFLICT (day) DO UPDATE
   SET counter = ride_counters.counter + 1
 RETURNING day,counter;
+
+-- name: UpdateRideDriver :exec
+UPDATE rides
+SET
+    driver_id = $2,
+    status = $3,
+    matched_at = CASE WHEN $3 = 'MATCHED' THEN now() ELSE matched_at END,
+    updated_at = now()
+WHERE id = $1;

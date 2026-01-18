@@ -9,8 +9,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"ride-hail/pkg/uuid"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const cancelRide = `-- name: CancelRide :one
@@ -220,6 +221,7 @@ select
     id,
     ride_number,
     passenger_id,
+    driver_id,
     vehicle_type,
     status,
     estimated_fare,
@@ -236,6 +238,7 @@ type GetRideByIDRow struct {
 	ID                       uuid.UUID
 	RideNumber               string
 	PassengerID              uuid.UUID
+	DriverID                 *uuid.UUID
 	VehicleType              *string
 	Status                   *string
 	EstimatedFare            pgtype.Numeric
@@ -252,6 +255,7 @@ func (q *Queries) GetRideByID(ctx context.Context, id uuid.UUID) (GetRideByIDRow
 		&i.ID,
 		&i.RideNumber,
 		&i.PassengerID,
+		&i.DriverID,
 		&i.VehicleType,
 		&i.Status,
 		&i.EstimatedFare,
@@ -276,4 +280,25 @@ func (q *Queries) IncrementRideCounter(ctx context.Context, date time.Time) (Rid
 	var i RideCounter
 	err := row.Scan(&i.Day, &i.Counter)
 	return i, err
+}
+
+const updateRideDriver = `-- name: UpdateRideDriver :exec
+UPDATE rides
+SET
+    driver_id = $2,
+    status = $3,
+    matched_at = CASE WHEN $3 = 'MATCHED' THEN now() ELSE matched_at END,
+    updated_at = now()
+WHERE id = $1
+`
+
+type UpdateRideDriverParams struct {
+	ID       uuid.UUID
+	DriverID *uuid.UUID
+	Status   *string
+}
+
+func (q *Queries) UpdateRideDriver(ctx context.Context, arg UpdateRideDriverParams) error {
+	_, err := q.db.Exec(ctx, updateRideDriver, arg.ID, arg.DriverID, arg.Status)
+	return err
 }
