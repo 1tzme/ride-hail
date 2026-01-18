@@ -3,6 +3,7 @@ package specification
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"ride-hail/internal/services/driver/domain"
 	appErrors "ride-hail/internal/shared/errors"
@@ -57,19 +58,14 @@ func (s *DriverSpecification) Offline(ctx context.Context, driverID uuid.UUID) e
 		return ErrDriverAlreadyOffline
 	}
 
-	if err != nil {
-		return err
-	}
-
 	_, err = s.queries.GetActiveRideByDriver(ctx, driverID)
-	if err == nil {
-		return appErrors.NewConflictError("driver has an active ride")
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return err
+	if err != nil {
+		return fmt.Errorf("something went wrong, sorry")
 	}
-
-	return err
+	return nil
 }
 
 func (s *DriverSpecification) UpdateLocation(ctx context.Context, arg domain.LocationUpdateRequest) error {

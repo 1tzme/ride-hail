@@ -37,6 +37,34 @@ func (u UUID) IsZero() bool {
 	return u == UUID{}
 }
 
+func (u UUID) MarshalJSON() ([]byte, error) {
+	if u.IsZero() {
+		return []byte("\"\""), nil
+	}
+	return []byte("\"" + u.String() + "\""), nil
+}
+
+func (u *UUID) UnmarshalJSON(data []byte) error {
+	if len(data) == 0 || string(data) == "null" {
+		*u = UUID{}
+		return nil
+	}
+	if len(data) < 2 || data[0] != '"' || data[len(data)-1] != '"' {
+		return ErrNotValidFormat
+	}
+	str := string(data[1 : len(data)-1])
+	if str == "" {
+		*u = UUID{}
+		return nil
+	}
+	parsed, err := FromString(str)
+	if err != nil {
+		return err
+	}
+	*u = parsed
+	return nil
+}
+
 func FromString(s string) (UUID, error) {
 	var uuid UUID
 	s = strings.ReplaceAll(s, "-", "")

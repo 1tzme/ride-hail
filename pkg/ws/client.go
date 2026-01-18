@@ -85,23 +85,23 @@ func (c *Client) readMessages() {
 
 	for {
 		_, message, err := c.conn.ReadMessage()
+		slog.Debug("Received message from client", "message", string(message))
 		if err != nil {
 			slog.Info("Client disconnected", "client_id", c.id)
 			return
 		}
-		
-		// Check authentication before processing messages
 		if !c.IsAuthenticated() {
 			slog.Warn("Unauthenticated client attempted to send message", "client_id", c.id)
 			c.close()
 			return
 		}
-		
+
 		c.inbound <- message
 	}
 }
 
 func (c *Client) writeMessages() {
+	c.conn.WriteMessage(websocket.TextMessage,[]byte("connected"))
 	ticker := time.NewTicker(pingInterval)
 	defer func() {
 		ticker.Stop()

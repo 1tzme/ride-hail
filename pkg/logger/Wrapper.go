@@ -23,7 +23,6 @@ func (h *HandlerMiddleware) Enabled(ctx context.Context, rec slog.Level) bool {
 
 func (h *HandlerMiddleware) Handle(ctx context.Context, r slog.Record) error {
 	if c, ok := ctx.Value(ctxLoggerKey).(logCtx); ok {
-
 		if c.requestID != "" {
 			r.Add(slog.String("request_id", c.requestID))
 		}
@@ -36,12 +35,10 @@ func (h *HandlerMiddleware) Handle(ctx context.Context, r slog.Record) error {
 		if c.hostname != "" {
 			r.Add(slog.String("hostname", c.hostname))
 		}
+		if c.userID != "" {
+			r.Add(slog.String("user_id", c.userID))
+		}
 	}
-
-	if r.Level >= slog.LevelError {
-		r.Add(slog.Any("source", r.Source()))
-	}
-	
 	// Sanitize the message if sanitizer is available
 	if h.sanitizer != nil {
 		sanitized := h.sanitizer.Sanitize(r.Message)
@@ -49,7 +46,7 @@ func (h *HandlerMiddleware) Handle(ctx context.Context, r slog.Record) error {
 			r.Message = sanitized
 		}
 	}
-	
+
 	return h.log.Handle(ctx, r)
 }
 

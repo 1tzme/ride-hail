@@ -8,7 +8,6 @@ import (
 
 	"ride-hail/internal/runner"
 	"ride-hail/internal/shared/config"
-	"ride-hail/pkg/logger"
 )
 
 func main() {
@@ -21,12 +20,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	log, err := logger.InitLogger(cfg.LogLevel, true)
-	if err != nil {
-		fmt.Println("Failed to initialize logger:", err)
-		os.Exit(1)
-	}
-	slog.SetDefault(log)
 	err = runner.Run(ctx, *cfg)
 
 	if err != nil {

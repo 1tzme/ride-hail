@@ -49,6 +49,7 @@ func (r *RideApi) Start() error {
 	mux.Handle("GET /ws/passengers/{id}", chain(r.handler.websocket))
 
 	r.server.Handler = mux
+
 	return r.server.ListenAndServe()
 }
 

@@ -48,13 +48,15 @@ func (d *DriverApi) Start() error {
 	mux.Handle("POST /drivers/{driver_id}/start", chain(d.handler.start))
 	mux.Handle("POST /drivers/{driver_id}/complete", chain(d.handler.complete))
 
-	mux.Handle("GET /ws/drivers/{id}", chain(d.handler.websocket))
+	mux.Handle("GET /ws/drivers/{id}", middleware.LoggingMiddleware(d.handler.websocket))
 
 	d.server.Handler = mux
 	return d.server.ListenAndServe()
 }
 
 func (d *DriverApi) StopServer(ctx context.Context) error {
+
+
 	return d.server.Shutdown(ctx)
 }
 

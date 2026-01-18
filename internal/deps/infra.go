@@ -79,7 +79,7 @@ func WithPublisherConnection(ctx context.Context, config config.Config) infraOpt
 		if err != nil {
 			return fmt.Errorf("rabbit connect: %w", err)
 		}
-		deps.Publisher, err = mq.NewPublisherPool(conn)
+		deps.Publisher, err = mq.NewPublisherPool(conn,10)
 		if err != nil {
 			return fmt.Errorf("create publisher pool: %w", err)
 		}

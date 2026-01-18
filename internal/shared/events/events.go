@@ -1,9 +1,10 @@
-package domain
+package events
 
 import (
 	"encoding/json"
 	"time"
 
+	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/uuid"
 )
@@ -17,17 +18,17 @@ func marshalPayload(v any) []byte {
 }
 
 type RideRequestedEvent struct {
-	RideID              uuid.UUID `json:"ride_id"`
-	RideNumber          string    `json:"ride_number,omitempty"`
-	PassengerID         uuid.UUID `json:"passenger_id,omitempty"`
-	PickupLocation      Location  `json:"pickup_location"`
-	DestinationLocation Location  `json:"destination_location"`
-	RideType            string    `json:"ride_type,omitempty"`
-	EstimatedFare       float64   `json:"estimated_fare,omitempty"`
-	MaxDistanceKm       float64   `json:"max_distance_km,omitempty"`
-	TimeoutSeconds      int       `json:"timeout_seconds,omitempty"`
-	CorrelationID       string    `json:"correlation_id,omitempty"`
-	Timestamp           time.Time `json:"timestamp"`
+	RideID              uuid.UUID       `json:"ride_id"`
+	RideNumber          string          `json:"ride_number,omitempty"`
+	PassengerID         uuid.UUID       `json:"passenger_id,omitempty"`
+	PickupLocation      domain.Location `json:"pickup_location"`
+	DestinationLocation domain.Location `json:"destination_location"`
+	RideType            string          `json:"ride_type,omitempty"`
+	EstimatedFare       float64         `json:"estimated_fare,omitempty"`
+	MaxDistanceKm       float64         `json:"max_distance_km,omitempty"`
+	TimeoutSeconds      int             `json:"timeout_seconds,omitempty"`
+	CorrelationID       string          `json:"correlation_id,omitempty"`
+	Timestamp           time.Time       `json:"timestamp"`
 }
 
 func (e RideRequestedEvent) Name() string {
@@ -54,10 +55,10 @@ func (e DriverMatchedEvent) Payload() []byte {
 }
 
 type DriverArrivedEvent struct {
-	RideID    uuid.UUID `json:"ride_id"`
-	DriverID  uuid.UUID `json:"driver_id"`
-	Location  Location  `json:"location"`
-	Timestamp time.Time `json:"timestamp"`
+	RideID    uuid.UUID       `json:"ride_id"`
+	DriverID  uuid.UUID       `json:"driver_id"`
+	Location  domain.Location `json:"location"`
+	Timestamp time.Time       `json:"timestamp"`
 }
 
 func (e DriverArrivedEvent) Name() string {
@@ -128,10 +129,10 @@ func (e RideStatusChangedEvent) Payload() []byte {
 }
 
 type RideLocationUpdatedEvent struct {
-	RideID    uuid.UUID `json:"ride_id"`
-	DriverID  uuid.UUID `json:"driver_id"`
-	Location  Location  `json:"location"`
-	Timestamp time.Time `json:"timestamp"`
+	RideID    uuid.UUID       `json:"ride_id"`
+	DriverID  uuid.UUID       `json:"driver_id"`
+	Location  domain.Location `json:"location"`
+	Timestamp time.Time       `json:"timestamp"`
 }
 
 func (e RideLocationUpdatedEvent) Name() string {
