@@ -43,3 +43,10 @@ func BoolToBool(v pgtype.Bool) bool {
 	}
 	return v.Bool
 }
+
+func Int4ToInt32(i pgtype.Int4) int32 {
+	if !i.Valid {
+		return 0
+	}
+	return i.Int32
+}

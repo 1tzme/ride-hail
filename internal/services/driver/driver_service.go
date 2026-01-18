@@ -105,13 +105,63 @@ func (s *DriverService) Online(ctx context.Context, arg domain.OnlineRequest) (s
 	return session, nil
 }
 
-func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) error {
-	err := s.spec.Offline(ctx, driverID)
-	if err != nil {
-		return err
+func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) (*domain.OfflineResponse, error) {
+	if err := s.spec.Offline(ctx, driverID); err != nil {
+		return nil, err
 	}
-	err = statusOffline(ctx, s.queries, driverID)
-	return err
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	qtx := s.queries.WithTx(tx)
+
+	// 1️⃣ получить активную сессию
+	session, err := qtx.GetCurrentDriverSession(ctx, driverID)
+	if err != nil {
+		return nil, err
+	}
+
+	// 2️⃣ посчитать длительность
+	endedAt := time.Now()
+	durationHours := endedAt.Sub(session.StartedAt).Hours()
+
+	// 3️⃣ закрыть сессию
+	endedSession, err := qtx.EndDriverSession(ctx, sqlc.EndDriverSessionParams{
+		ID:            session.ID,
+		TotalRides:    session.TotalRides,
+		TotalEarnings: session.TotalEarnings,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// 4️⃣ обновить статус драйвера
+	status := core.DriverStatusOffline.String()
+	if err := qtx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
+		Status: status,
+		ID:     driverID,
+	}); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	// 5️⃣ собрать response
+	return &domain.OfflineResponse{
+		Status:    core.DriverStatusOffline.String(),
+		SessionID: endedSession.ID,
+		SessionSummary: &domain.SessionSummary{
+			DurationHours:  durationHours,
+			RidesCompleted: int(sqlc.Int4ToInt32(endedSession.TotalRides)),
+			Earnings:       NumericToFloat(endedSession.TotalEarnings),
+		},
+		Message: "You are now offline",
+	}, nil
 }
 
 func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdateRequest) (id uuid.UUID, err error) {
@@ -186,7 +236,6 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 			Body:        rideStartedEvent.Payload(),
 		},
 	})
-
 	if err != nil {
 		return err
 	}
@@ -208,7 +257,6 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 			Body:        driverStatusEvent.Payload(),
 		},
 	})
-
 	if err != nil {
 		return err
 	}
