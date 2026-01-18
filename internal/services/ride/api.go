@@ -5,58 +5,46 @@ import (
 	"net/http"
 
 	"ride-hail/internal/auth"
-	"ride-hail/internal/middleware"
+	"ride-hail/internal/shared/api"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/ws"
 )
 
 type RideApi struct {
-	websocketManager *ws.Manager
-	authMiddleware   middleware.Middleware
-	handler          *handler
-	server           *http.Server
+	*api.BaseAPI
+	handler *handler
 }
 
 func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
-	wsManager := ws.NewManager()
+	base := api.NewBaseAPI(authService, port, core.UserRolePassenger, true)
+	handler := newHandler(ride, base.WebsocketManager, authService)
 
-	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRolePassenger)
-	handler := newHandler(ride, wsManager, authService)
-
-	api := &RideApi{
-		websocketManager: wsManager,
-		authMiddleware:   authMiddleware,
-		handler:          handler,
-		server: &http.Server{
-			Addr: ":" + port,
-		},
+	return &RideApi{
+		BaseAPI: base,
+		handler: handler,
 	}
-	return api
 }
 
 func (r *RideApi) Start() error {
 	mux := http.NewServeMux()
 
-	chain := middleware.CreateMiddlewareChain(middleware.LoggingMiddleware, r.authMiddleware)
+	chain := r.AuthChain()
+	logging := r.LoggingOnly()
 
-	mux.Handle("POST /sign_up", middleware.LoggingMiddleware(r.handler.signUp))
-	mux.Handle("POST /login", middleware.LoggingMiddleware(r.handler.login))
-
+	mux.Handle("POST /sign_up", logging(r.handler.signUp))
+	mux.Handle("POST /login", logging(r.handler.login))
 	mux.Handle("POST /rides", chain(r.handler.create))
-
 	mux.Handle("POST /rides/{id}/cancel", chain(r.handler.cancel))
+	mux.Handle("GET /ws/passengers/{id}", logging(r.handler.websocket))
 
-	mux.Handle("GET /ws/passengers/{id}", middleware.LoggingMiddleware(r.handler.websocket))
-
-	r.server.Handler = mux
-
-	return r.server.ListenAndServe()
+	r.Server.Handler = mux
+	return r.BaseAPI.Start()
 }
 
 func (r *RideApi) StopServer(ctx context.Context) error {
-	return r.server.Shutdown(ctx)
+	return r.BaseAPI.Stop(ctx)
 }
 
 func (r *RideApi) GetWebsocketManager() *ws.Manager {
-	return r.websocketManager
+	return r.WebsocketManager
 }
