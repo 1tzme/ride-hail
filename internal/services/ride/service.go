@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"log/slog"
 	"strings"
 	"time"
 
 	"ride-hail/internal/shared/core"
-	"ride-hail/pkg/conc"
 	"ride-hail/pkg/geo"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
@@ -41,6 +41,27 @@ func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publi
 
 func (r *RideService) NewRideEventConsumer() *RideEventConsumer {
 	return NewRideEventConsumer(r.db, r.queries, r.consumer)
+}
+
+// StartTicker runs a periodic task to cancel timed-out rides
+// It checks every 30 seconds for rides that have been in REQUESTED status for more than 2 minutes
+func (r *RideService) StartTicker(ctx context.Context) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	slog.Info("Ride timeout checker started", slog.Duration("interval", 30*time.Second))
+
+	for {
+		select {
+		case <-ctx.Done():
+			slog.Info("Ride timeout checker stopped")
+			return
+		case <-ticker.C:
+			if err := r.queries.CancelRidesByTimeout(ctx); err != nil {
+				slog.Error("Failed to cancel timed-out rides", slog.String("error", err.Error()))
+			}
+		}
+	}
 }
 
 type RideRate struct {
