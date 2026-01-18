@@ -100,7 +100,6 @@ func DriverRun(ctx context.Context, config config.Config) error {
 			slog.Error("failed to stop Driver API server", slog.String("error", err.Error()))
 			return err
 		}
-		
 
 		return nil
 	})

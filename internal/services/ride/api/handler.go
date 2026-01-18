@@ -1,4 +1,4 @@
-package ride
+package ride_api
 
 import (
 	"encoding/json"
@@ -7,18 +7,20 @@ import (
 
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/internal/services/ride"
+	"ride-hail/internal/services/ride/models"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/uuid"
 	"ride-hail/pkg/ws"
 )
 
 type handler struct {
-	service *RideService
+	service *ride.RideService
 	manager *ws.Manager
 	auth    *auth.AuthService
 }
 
-func newHandler(service *RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
+func newHandler(service *ride.RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
 	return &handler{
 		service: service,
 		manager: manager,
@@ -33,7 +35,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var inputCreateRide CreateRideRequest
+	var inputCreateRide models.CreateRideRequest
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "failed to read body", http.StatusBadRequest)
@@ -96,7 +98,7 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Read and parse request body
-	var cancelReq CancelRideRequest
+	var cancelReq models.CancelRideRequest
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "failed to read body", http.StatusBadRequest)

@@ -94,14 +94,25 @@ func RideRun(ctx context.Context, config config.Config) error {
 
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
+
+		wsManager.Shutdown()
+
 		err := api.RideApi.StopServer(ctxWithTimeout)
 		if err != nil {
 			slog.Error("failed to stop Ride API server", slog.String("error", err.Error()))
 			return err
 		}
 
+		err = infra.CloseInfraDeps()
+		if err != nil {
+			slog.Error("failed to close infrastructure dependencies", slog.String("error", err.Error()))
+			return err
+		}
+
+
 		return nil
 	})
+
 	g.Go(func()error{
 		app.RideService.StartTicker(gCtx)
 		return nil

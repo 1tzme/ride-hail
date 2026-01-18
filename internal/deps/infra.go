@@ -106,7 +106,7 @@ func WithListenerConnection(ctx context.Context, config config.Config) infraOpti
 	}
 }
 
-func CloseInfraDeps(deps *InfraDeps) error {
+func (deps *InfraDeps) CloseInfraDeps() error {
 
 	if deps.Pool != nil {
 		deps.Pool.Close()

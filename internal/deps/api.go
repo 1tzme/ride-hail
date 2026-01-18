@@ -5,12 +5,12 @@ import (
 
 	"ride-hail/internal/services/admin"
 	driver "ride-hail/internal/services/driver/api"
-	"ride-hail/internal/services/ride"
+	ride_api "ride-hail/internal/services/ride/api"
 	"ride-hail/internal/shared/config"
 )
 
 type ApiDeps struct {
-	RideApi   ride.RideApi
+	RideApi   ride_api.RideApi
 	DriverApi driver.DriverApi
 	AdminApi  admin.AdminApi
 }
@@ -34,7 +34,7 @@ func WithRideApi(app *AppDeps, config config.Config) apiOption {
 		if app.RideService == nil || app.AuthService == nil {
 			return fmt.Errorf("missing dependencies for RideApi")
 		}
-		deps.RideApi = *ride.NewRideApi(app.AuthService, app.RideService, config.Ports.Ride())
+		deps.RideApi = *ride_api.NewRideApi(app.AuthService, app.RideService, config.Ports.Ride())
 		return nil
 	}
 }

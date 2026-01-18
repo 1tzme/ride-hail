@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"ride-hail/internal/services/driver/domain"
@@ -13,6 +12,7 @@ import (
 	"ride-hail/internal/services/ride"
 	"ride-hail/internal/shared/core"
 	"ride-hail/internal/shared/events"
+	sharedmodels "ride-hail/internal/shared/shared_models"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
@@ -56,8 +56,9 @@ func (s *DriverService) RegisterDriver(ctx context.Context, arg domain.RegisterD
 		VehicleType:   &arg.VehicleType,
 		VehicleAttrs:  vehicleAttrsJSON,
 		Status:        core.DriverStatusOffline.String(),
-		IsVerified:    sqlc.BoolFromBool(false),
+		IsVerified:    sqlc.BoolFromBool(true),
 	})
+
 	if err != nil {
 		return fmt.Errorf("failed to create driver: %w", err)
 	}
@@ -105,63 +106,46 @@ func (s *DriverService) Online(ctx context.Context, arg domain.OnlineRequest) (s
 	return session, nil
 }
 
-func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) (*domain.OfflineResponse, error) {
-	if err := s.spec.Offline(ctx, driverID); err != nil {
-		return nil, err
-	}
+type OfflineResponse struct {
+	Status         string         `json:"status"`
+	SessionID      uuid.UUID      `json:"session_id"`
+	SessionSummary SessionSummary `json:"session_summary,omitempty"`
+	Message        string         `json:"message"`
+}
+type SessionSummary struct {
+	DurationHours  float64 `json:"duration_hours"`
+	RidesCompleted int     `json:"rides_completed"`
+	Earnings       float64 `json:"earnings"`
+}
 
+func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) (OfflineResponse, error) {
+	if err := s.spec.Offline(ctx, driverID); err != nil {
+		return OfflineResponse{}, err
+	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return nil, err
+		return OfflineResponse{}, err
 	}
-	defer tx.Rollback(ctx)
+
+	defer func() {
+		if err != nil {
+			tx.Rollback(ctx)
+		} else {
+			tx.Commit(ctx)
+		}
+	}()
 
 	qtx := s.queries.WithTx(tx)
-
-	// 1️⃣ получить активную сессию
-	session, err := qtx.GetCurrentDriverSession(ctx, driverID)
+	res, err := endedSession(ctx, qtx, driverID)
 	if err != nil {
-		return nil, err
+		return OfflineResponse{}, err
 	}
 
-	// 2️⃣ посчитать длительность
-	endedAt := time.Now()
-	durationHours := endedAt.Sub(session.StartedAt).Hours()
-
-	// 3️⃣ закрыть сессию
-	endedSession, err := qtx.EndDriverSession(ctx, sqlc.EndDriverSessionParams{
-		ID:            session.ID,
-		TotalRides:    session.TotalRides,
-		TotalEarnings: session.TotalEarnings,
-	})
-	if err != nil {
-		return nil, err
+	if err := statusOffline(ctx, qtx, driverID); err != nil {
+		return OfflineResponse{}, err
 	}
 
-	// 4️⃣ обновить статус драйвера
-	status := core.DriverStatusOffline.String()
-	if err := qtx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
-		Status: status,
-		ID:     driverID,
-	}); err != nil {
-		return nil, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-
-	// 5️⃣ собрать response
-	return &domain.OfflineResponse{
-		Status:    core.DriverStatusOffline.String(),
-		SessionID: endedSession.ID,
-		SessionSummary: &domain.SessionSummary{
-			DurationHours:  durationHours,
-			RidesCompleted: int(sqlc.Int4ToInt32(endedSession.TotalRides)),
-			Earnings:       NumericToFloat(endedSession.TotalEarnings),
-		},
-		Message: "You are now offline",
-	}, nil
+	return res, nil
 }
 
 func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdateRequest) (id uuid.UUID, err error) {
@@ -180,13 +164,38 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 		}
 	}()
 	qtx := s.queries.WithTx(tx)
+
 	err = moveLocationToHistory(ctx, qtx, args)
+
 	if err != nil {
 		return uuid.Nil, err
 	}
+
 	id, err = createCoordinatesRecord(ctx, qtx, args)
 	if err != nil {
 		return uuid.Nil, err
+	}
+	if args.RideID != nil {
+		var locationUpdateEvent events.DriverLocationUpdatedEvent
+		var location sharedmodels.Location
+		location.Latitude = args.Latitude
+		location.Longitude = args.Longitude
+		location.Address = args.Address
+		locationUpdateEvent.DriverID = args.DriverID
+		locationUpdateEvent.Location = location
+		locationUpdateEvent.Timestamp = time.Now().UTC()
+		locationUpdateEvent.RideID = *args.RideID
+		err = s.publisher.Publish(ctx, mq.PublishArgs{
+			Exchange: "location_fanout",
+			RouteKey: "location_updates",
+			Message: amqp.Publishing{
+				ContentType: "application/json",
+				Body:        locationUpdateEvent.Payload(),
+			},
+		})
+		if err != nil {
+			return uuid.Nil, err
+		}
 	}
 	return id, nil
 }
@@ -195,6 +204,7 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 	if err := s.spec.StartRide(ctx, args); err != nil {
 		return err
 	}
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -206,8 +216,8 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 			tx.Commit(ctx)
 		}
 	}()
-
 	qtx := s.queries.WithTx(tx)
+
 	err = UpdateDriverStatus(ctx, qtx, args.DriverID, core.DriverStatusBusy)
 	if err != nil {
 		return err
@@ -219,14 +229,12 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 	}
 
 	now := time.Now().UTC()
-	slog.Debug("Driver starting ride", slog.String("ride_id", args.RideID.String()), slog.String("driver_id", args.DriverID.String()), slog.Float64("latitude", args.Latitude), slog.Float64("longitude", args.Longitude))
 
 	rideStartedEvent := events.RideStartedEvent{
 		RideID:    args.RideID,
 		DriverID:  args.DriverID,
 		Timestamp: now,
 	}
-	slog.Debug("Publishing ride started event", slog.Any("event", rideStartedEvent))
 
 	err = s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
@@ -239,7 +247,6 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 	if err != nil {
 		return err
 	}
-	slog.Debug("Published ride started event", slog.Any("event", rideStartedEvent))
 
 	driverStatusEvent := events.RideStatusChangedEvent{
 		RideID:    args.RideID,
@@ -248,7 +255,7 @@ func (s *DriverService) StartRide(ctx context.Context, args domain.StartRideInpu
 		DriverID:  &args.DriverID,
 		Timestamp: now,
 	}
-	slog.Debug("Publishing driver status change event", slog.Any("event", driverStatusEvent))
+
 	err = s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
 		RouteKey: fmt.Sprintf("driver.status.%s", args.DriverID.String()),
@@ -287,17 +294,18 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 	if err != nil {
 		return err
 	}
+
 	if rideRecord.VehicleType == nil {
 		return fmt.Errorf("ride vehicle type is missing")
 	}
 
-	fareCalculator := ride.NewFareCalculator()
-	finalFare, err := fareCalculator.CalculateFare(
-		*rideRecord.VehicleType,
-		args.ActualDistanceKm,
-		float64(args.ActualDurationMinutes),
-		1.0,
-	)
+	t , err := core.GetFromStringVehicleType(*rideRecord.VehicleType)
+	if err != nil {
+		return err
+	}
+
+	finalFare := ride.CalculateFare(t, args.ActualDistanceKm, args.ActualDurationMinutes)
+
 	if err != nil {
 		return err
 	}
@@ -333,31 +341,13 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 		FinalFare: finalFare,
 		Timestamp: now,
 	}
+
 	err = s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
 		RouteKey: fmt.Sprintf("ride.status.%s", core.RideStatusCompleted.String()),
 		Message: amqp.Publishing{
 			ContentType: "application/json",
 			Body:        rideCompletedEvent.Payload(),
-		},
-	})
-	if err != nil {
-		return err
-	}
-
-	driverStatusEvent := events.RideStatusChangedEvent{
-		RideID:    args.RideID,
-		OldStatus: core.DriverStatusBusy.String(),
-		NewStatus: core.DriverStatusAvailable.String(),
-		DriverID:  &args.DriverID,
-		Timestamp: now,
-	}
-	err = s.publisher.Publish(ctx, mq.PublishArgs{
-		Exchange: "driver_topic",
-		RouteKey: fmt.Sprintf("driver.status.%s", args.DriverID.String()),
-		Message: amqp.Publishing{
-			ContentType: "application/json",
-			Body:        driverStatusEvent.Payload(),
 		},
 	})
 	if err != nil {

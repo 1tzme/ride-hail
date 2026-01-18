@@ -104,15 +104,10 @@ func initializeTopology(ch *amqp.Channel) error {
 	}
 	slog.Info("Created queue", "name", "driver_status")
 
-	if _, err := ch.QueueDeclare("location_updates_ride", true, false, false, false, dlxArgs); err != nil {
-		return fmt.Errorf("failed to create location_updates_ride queue: %w", err)
+	if _, err := ch.QueueDeclare("location_updates", true, false, false, false, dlxArgs); err != nil {
+		return fmt.Errorf("failed to create location_updates queue: %w", err)
 	}
-	slog.Info("Created queue", "name", "location_updates_ride")
-
-	if _, err := ch.QueueDeclare("location_updates_admin", true, false, false, false, dlxArgs); err != nil {
-		return fmt.Errorf("failed to create location_updates_admin queue: %w", err)
-	}
-	slog.Info("Created queue", "name", "location_updates_admin")
+	slog.Info("Created queue", "name", "location_updates")
 
 	if _, err := ch.QueueDeclare("dead_letters", true, false, false, false, nil); err != nil {
 		return fmt.Errorf("failed to create dead_letters queue: %w", err)
@@ -146,15 +141,10 @@ func initializeTopology(ch *amqp.Channel) error {
 	}
 	slog.Info("Created binding", "queue", "driver_status", "exchange", "driver_topic", "key", "driver.status.*")
 
-	if err := ch.QueueBind("location_updates_ride", "", "location_fanout", false, nil); err != nil {
-		return fmt.Errorf("failed to bind location_updates_ride: %w", err)
+	if err := ch.QueueBind("location_updates", "", "location_fanout", false, nil); err != nil {
+		return fmt.Errorf("failed to bind location_updates: %w", err)
 	}
-	slog.Info("Created binding", "queue", "location_updates_ride", "exchange", "location_fanout")
-
-	if err := ch.QueueBind("location_updates_admin", "", "location_fanout", false, nil); err != nil {
-		return fmt.Errorf("failed to bind location_updates_admin: %w", err)
-	}
-	slog.Info("Created binding", "queue", "location_updates_admin", "exchange", "location_fanout")
+	slog.Info("Created binding", "queue", "location_updates", "exchange", "location_fanout")
 
 	if err := ch.QueueBind("dead_letters", "#", "dlx", false, nil); err != nil {
 		return fmt.Errorf("failed to bind dead_letters: %w", err)

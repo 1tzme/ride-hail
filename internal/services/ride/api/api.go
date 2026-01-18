@@ -1,4 +1,4 @@
-package ride
+package ride_api
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 
 	"ride-hail/internal/auth"
 	"ride-hail/internal/middleware"
+	"ride-hail/internal/services/ride"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/ws"
 )
@@ -17,7 +18,7 @@ type RideApi struct {
 	server           *http.Server
 }
 
-func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
+func NewRideApi(authService *auth.AuthService, ride *ride.RideService, port string) *RideApi {
 	wsManager := ws.NewManager()
 
 	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRolePassenger)
