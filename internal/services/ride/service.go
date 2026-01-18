@@ -389,7 +389,7 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 
 func (s *RideService) StartTicker(ctx context.Context) {
 	ticker := conc.NewTicker()
-	ticker.Start(ctx, 10 * time.Second, func() {
+	ticker.Start(ctx, 10*time.Second, func() {
 		s.queries.CancelRidesByTimeout(ctx)
 	})
 }

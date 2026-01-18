@@ -222,12 +222,12 @@ func TestIntegration_CompleteE2EWorkflowWithLocationTracking(t *testing.T) {
 
 	for i, loc := range locationUpdates {
 		_, err = driverService.Location(ctx, domain.LocationUpdateRequest{
-			DriverID:        driverID,
-			Latitude:        loc.lat,
-			Longitude:       loc.lng,
-			AccuracyMeters:  5.0,
-			SpeedKmh:        30.0 + float64(i)*5.0,
-			HeadingDegrees:  180.0,
+			DriverID:       driverID,
+			Latitude:       loc.lat,
+			Longitude:      loc.lng,
+			AccuracyMeters: 5.0,
+			SpeedKmh:       30.0 + float64(i)*5.0,
+			HeadingDegrees: 180.0,
 		})
 		if err != nil {
 			t.Errorf("Location update %d failed: %v", i+1, err)
@@ -283,12 +283,12 @@ func TestIntegration_CompleteE2EWorkflowWithLocationTracking(t *testing.T) {
 
 	for i, loc := range rideLocationUpdates {
 		_, err = driverService.Location(ctx, domain.LocationUpdateRequest{
-			DriverID:        driverID,
-			Latitude:        loc.lat,
-			Longitude:       loc.lng,
-			AccuracyMeters:  5.0,
-			SpeedKmh:        40.0 + float64(i)*3.0,
-			HeadingDegrees:  200.0,
+			DriverID:       driverID,
+			Latitude:       loc.lat,
+			Longitude:      loc.lng,
+			AccuracyMeters: 5.0,
+			SpeedKmh:       40.0 + float64(i)*3.0,
+			HeadingDegrees: 200.0,
 		})
 		if err != nil {
 			t.Errorf("Ride location update %d failed: %v", i+1, err)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/logger"
 )
@@ -17,7 +18,6 @@ func Run(ctx context.Context, config config.Config) error {
 	}
 
 	log, err := logger.InitLogger(config.LogLevel, true)
-
 	if err != nil {
 		return fmt.Errorf("failed to initialize logger: %w", err)
 	}
@@ -36,8 +36,8 @@ func Run(ctx context.Context, config config.Config) error {
 		printHelp()
 		return fmt.Errorf("unknown command: %s", command)
 	}
-
 }
+
 func printHelp() {
 	helpText := `Usage: ride-hail [command]
 

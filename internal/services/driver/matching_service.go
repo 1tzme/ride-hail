@@ -6,6 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
 	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/group"
@@ -13,9 +17,6 @@ import (
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
 	"ride-hail/pkg/ws"
-	"sync"
-	"sync/atomic"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,7 +48,6 @@ func NewMatchingService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.P
 		closed:         atomic.Bool{},
 		offeredDrivers: make(map[string]bool),
 	}
-
 }
 
 func (s *MatchingService) WithWsReqCh(ch <-chan ws.ReadFromWs) {
@@ -70,7 +70,6 @@ func (s *MatchingService) Start(ctx context.Context) error {
 }
 
 func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
-
 	ch, err := s.consumer.Channel()
 	if err != nil {
 		return err
@@ -82,7 +81,6 @@ func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
 	}
 
 	msgs, err := ch.Consume("ride_requests", "", false, false, false, false, nil)
-
 	if err != nil {
 		return err
 	}
@@ -176,7 +174,6 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		return err
 	}
 
-
 	for _, driver := range nearbyDrivers {
 		s.mu.Lock()
 		if s.offeredDrivers[driver.ID.String()] {
@@ -212,7 +209,6 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		}
 
 		payload, err := json.Marshal(offer)
-
 		if err != nil {
 			return err
 		}
@@ -244,7 +240,6 @@ func (s *MatchingService) handleWsRequest(ctx context.Context, msg ws.ReadFromWs
 			return s.Accept(ctx, msg.ProducerID.String(), resp.RideID)
 		}
 		err := s.Reject(ctx, msg.ProducerID.String(), resp.RideID)
-
 		if err != nil {
 			return err
 		}
@@ -267,17 +262,16 @@ func (s *MatchingService) handleWsRequest(ctx context.Context, msg ws.ReadFromWs
 			return errors.New("auth token is required")
 		}
 		_, err := s.auth.ParseToken(authPayload.Token)
-
 		if err != nil {
 			return err
 		}
-		select{
-			case <-ctx.Done():
-				return ctx.Err()
-			case s.wsWriteCh <- ws.WriteToWs{
-				Payload:    ws.AuthMessage,
-				ConsumerID: msg.ProducerID,
-			}:
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case s.wsWriteCh <- ws.WriteToWs{
+			Payload:    ws.AuthMessage,
+			ConsumerID: msg.ProducerID,
+		}:
 		}
 
 	default:

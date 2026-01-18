@@ -52,9 +52,7 @@ func (m *Manager) removeClient(c uuid.UUID) {
 }
 
 func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-
 	conn, err := upgrader.Upgrade(w, r, nil)
-
 	if err != nil {
 		slog.Warn("WebSocket upgrade failed", "client_id", id.String(), "error", err)
 		return
@@ -138,7 +136,6 @@ func (m *Manager) ReadChannel() <-chan ReadFromWs {
 
 func (m *Manager) WithWriteChannel(write chan WriteToWs) {
 	m.write = write
-
 }
 
 func (m *Manager) Shutdown() {

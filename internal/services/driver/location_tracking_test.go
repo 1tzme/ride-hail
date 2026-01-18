@@ -120,7 +120,7 @@ func TestIntegration_RealTimeLocationTracking(t *testing.T) {
 			t.Fatalf("Failed to update location at step %d: %v", i+1, err)
 		}
 		coordinateIDs = append(coordinateIDs, coordinateID)
-		
+
 		// Small delay to simulate real-time updates
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -218,14 +218,14 @@ func TestIntegration_LocationUpdatesDuringRide(t *testing.T) {
 
 	// Create ride
 	resp, err := rideService.CreateRide(ctx, ride.CreateRideRequest{
-		PassengerID: passengerID,
-		PickupLat:   43.238949,
-		PickupLng:   76.889709,
-		PickupAddress:  "Pickup Location",
-		DestLat:     43.250000,
-		DestLng:     76.900000,
-		DestAddress:    "Destination Location",
-		VehicleType: "ECONOMY",
+		PassengerID:   passengerID,
+		PickupLat:     43.238949,
+		PickupLng:     76.889709,
+		PickupAddress: "Pickup Location",
+		DestLat:       43.250000,
+		DestLng:       76.900000,
+		DestAddress:   "Destination Location",
+		VehicleType:   "ECONOMY",
 	})
 	if err != nil {
 		t.Fatalf("Failed to create ride: %v", err)
@@ -247,9 +247,9 @@ func TestIntegration_LocationUpdatesDuringRide(t *testing.T) {
 
 	// Simulate driver moving towards destination with multiple location updates
 	rideLocations := []struct {
-		lat     float64
-		lng     float64
-		speed   float64
+		lat   float64
+		lng   float64
+		speed float64
 	}{
 		{43.240000, 76.891000, 35.0},
 		{43.242000, 76.893000, 40.0},
@@ -429,12 +429,12 @@ func TestIntegration_LocationAccuracyAndMetadata(t *testing.T) {
 	testHeading := 135.0
 
 	_, err = driverService.Location(ctx, domain.LocationUpdateRequest{
-		DriverID:        driverID,
-		Latitude:        43.240000,
-		Longitude:       76.891000,
-		AccuracyMeters:  testAccuracy,
-		SpeedKmh:        testSpeed,
-		HeadingDegrees:  testHeading,
+		DriverID:       driverID,
+		Latitude:       43.240000,
+		Longitude:      76.891000,
+		AccuracyMeters: testAccuracy,
+		SpeedKmh:       testSpeed,
+		HeadingDegrees: testHeading,
 	})
 	// Verify location update succeeded
 	if err != nil {

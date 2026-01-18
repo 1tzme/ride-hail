@@ -75,7 +75,6 @@ func (c *Client) readMessages() {
 
 	for {
 		_, message, err := c.conn.ReadMessage()
-
 		if err != nil {
 			slog.Info("Client disconnected", "client_id", c.id)
 			return
@@ -116,7 +115,6 @@ func (c *Client) writeMessages() {
 			}
 
 		case event, ok := <-c.outbound:
-
 
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 

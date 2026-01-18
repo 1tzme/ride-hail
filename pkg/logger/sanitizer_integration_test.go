@@ -11,24 +11,24 @@ import (
 func TestSanitizer_IntegrationWithLogger(t *testing.T) {
 	// Create a buffer to capture log output
 	var buf bytes.Buffer
-	
+
 	// Create a logger with sanitization
 	handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	})
-	
+
 	wrapper := &HandlerMiddleware{
 		log:       handler,
 		sanitizer: NewSanitizer(),
 	}
-	
+
 	logger := slog.New(wrapper)
 	ctx := context.Background()
 
 	// Test 1: Log message with password
 	logger.InfoContext(ctx, "User signup: email=test@test.com password=secret123 name=John")
 	output := buf.String()
-	
+
 	if strings.Contains(output, "secret123") {
 		t.Errorf("Password 'secret123' was not sanitized in log output")
 	}
@@ -40,7 +40,7 @@ func TestSanitizer_IntegrationWithLogger(t *testing.T) {
 	// Test 2: Log message with Bearer token
 	logger.InfoContext(ctx, "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc")
 	output = buf.String()
-	
+
 	if strings.Contains(output, "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9") {
 		t.Errorf("JWT token was not sanitized in log output")
 	}
@@ -52,7 +52,7 @@ func TestSanitizer_IntegrationWithLogger(t *testing.T) {
 	// Test 3: Log message with phone number
 	logger.InfoContext(ctx, "User profile: name=John phone=+1-555-123-4567 email=john@test.com")
 	output = buf.String()
-	
+
 	if strings.Contains(output, "+1-555-123-4567") {
 		t.Errorf("Phone number was not sanitized in log output")
 	}
@@ -64,7 +64,7 @@ func TestSanitizer_IntegrationWithLogger(t *testing.T) {
 	// Test 4: Normal log message (should NOT be sanitized)
 	logger.InfoContext(ctx, "User 12345 created ride request from coordinates (43.238949, 76.889709)")
 	output = buf.String()
-	
+
 	if strings.Contains(output, "[REDACTED]") || strings.Contains(output, "[PHONE_REDACTED]") {
 		t.Errorf("Normal log message was incorrectly sanitized: %s", output)
 	}
@@ -76,7 +76,7 @@ func TestSanitizer_IntegrationWithLogger(t *testing.T) {
 	// Test 5: API key
 	logger.InfoContext(ctx, "Config loaded: database=localhost api_key=sk_test_123456789 port=5432")
 	output = buf.String()
-	
+
 	if strings.Contains(output, "sk_test_123456789") {
 		t.Errorf("API key was not sanitized in log output")
 	}
@@ -90,16 +90,16 @@ func TestSanitizer_IntegrationWithLogger(t *testing.T) {
 
 func TestSanitizer_DoesNotBreakStructuredLogging(t *testing.T) {
 	var buf bytes.Buffer
-	
+
 	handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	})
-	
+
 	wrapper := &HandlerMiddleware{
 		log:       handler,
 		sanitizer: NewSanitizer(),
 	}
-	
+
 	logger := slog.New(wrapper)
 	ctx := context.Background()
 
@@ -110,9 +110,9 @@ func TestSanitizer_DoesNotBreakStructuredLogging(t *testing.T) {
 		slog.Float64("latitude", 43.238949),
 		slog.Float64("longitude", 76.889709),
 	)
-	
+
 	output := buf.String()
-	
+
 	// Verify structured fields are present
 	if !strings.Contains(output, "user_id") {
 		t.Errorf("Structured field 'user_id' missing from output")
@@ -123,7 +123,7 @@ func TestSanitizer_DoesNotBreakStructuredLogging(t *testing.T) {
 	if !strings.Contains(output, "latitude") {
 		t.Errorf("Structured field 'latitude' missing from output")
 	}
-	
+
 	// Verify sensitive data in MESSAGE is sanitized
 	if strings.Contains(output, "secret_password") {
 		t.Errorf("Password in message was not sanitized: %s", output)
@@ -131,7 +131,7 @@ func TestSanitizer_DoesNotBreakStructuredLogging(t *testing.T) {
 	if !strings.Contains(output, "[REDACTED]") {
 		t.Errorf("Expected [REDACTED] marker for password in message")
 	}
-	
+
 	// Verify normal numeric data is preserved
 	if !strings.Contains(output, "43.238949") {
 		t.Errorf("Latitude value was incorrectly modified")

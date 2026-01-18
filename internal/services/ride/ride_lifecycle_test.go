@@ -156,14 +156,14 @@ func TestIntegration_CreateRide(t *testing.T) {
 
 	// Create ride request
 	req := ride.CreateRideRequest{
-		PassengerID:  passengerID,
-		PickupLat:    43.238949,
-		PickupLng:    76.889709,
-		PickupAddress:   "Almaty Central Park",
-		DestLat:      43.222015,
-		DestLng:      76.851511,
-		DestAddress:     "Kok-Tobe Hill",
-		VehicleType:  "ECONOMY",
+		PassengerID:   passengerID,
+		PickupLat:     43.238949,
+		PickupLng:     76.889709,
+		PickupAddress: "Almaty Central Park",
+		DestLat:       43.222015,
+		DestLng:       76.851511,
+		DestAddress:   "Kok-Tobe Hill",
+		VehicleType:   "ECONOMY",
 	}
 
 	resp, err := rideService.CreateRide(ctx, req)
@@ -222,14 +222,14 @@ func TestIntegration_RideStatusTransitions(t *testing.T) {
 
 	// Create ride
 	req := ride.CreateRideRequest{
-		PassengerID: passengerID,
-		PickupLat:   43.238949,
-		PickupLng:   76.889709,
-		PickupAddress:  "Almaty Central Park",
-		DestLat:     43.222015,
-		DestLng:     76.851511,
-		DestAddress:    "Kok-Tobe Hill",
-		VehicleType: "ECONOMY",
+		PassengerID:   passengerID,
+		PickupLat:     43.238949,
+		PickupLng:     76.889709,
+		PickupAddress: "Almaty Central Park",
+		DestLat:       43.222015,
+		DestLng:       76.851511,
+		DestAddress:   "Kok-Tobe Hill",
+		VehicleType:   "ECONOMY",
 	}
 
 	resp, err := rideService.CreateRide(ctx, req)
@@ -245,9 +245,9 @@ func TestIntegration_RideStatusTransitions(t *testing.T) {
 	// For this test, we'll jump to starting the ride
 	t.Log("Starting ride (skipping intermediate status transitions due to missing queries)")
 	err = driverService.StartRide(ctx, domain.StartRideInput{
-		DriverID: driverID,
-		RideID:   rideID,
-		Latitude: 43.238949,
+		DriverID:  driverID,
+		RideID:    rideID,
+		Latitude:  43.238949,
 		Longitude: 76.889709,
 	})
 	if err != nil {
@@ -315,14 +315,14 @@ func TestIntegration_RideFareCalculation(t *testing.T) {
 	defer cleanup()
 
 	tests := []struct {
-		name         string
-		vehicleType  string
-		pickupLat    float64
-		pickupLng    float64
-		destLat      float64
-		destLng      float64
-		minExpected  float64
-		maxExpected  float64
+		name        string
+		vehicleType string
+		pickupLat   float64
+		pickupLng   float64
+		destLat     float64
+		destLng     float64
+		minExpected float64
+		maxExpected float64
 	}{
 		{
 			name:        "ECONOMY short ride",
@@ -369,14 +369,14 @@ func TestIntegration_RideFareCalculation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			req := ride.CreateRideRequest{
-				PassengerID: passengerID,
-				PickupLat:   tt.pickupLat,
-				PickupLng:   tt.pickupLng,
-				PickupAddress:  "Test Pickup",
-				DestLat:     tt.destLat,
-				DestLng:     tt.destLng,
-				DestAddress:    "Test Destination",
-				VehicleType: tt.vehicleType,
+				PassengerID:   passengerID,
+				PickupLat:     tt.pickupLat,
+				PickupLng:     tt.pickupLng,
+				PickupAddress: "Test Pickup",
+				DestLat:       tt.destLat,
+				DestLng:       tt.destLng,
+				DestAddress:   "Test Destination",
+				VehicleType:   tt.vehicleType,
 			}
 
 			resp, err := rideService.CreateRide(ctx, req)
@@ -408,14 +408,14 @@ func TestIntegration_MultipleActiveRides(t *testing.T) {
 
 	// Create first ride
 	req := ride.CreateRideRequest{
-		PassengerID: passengerID,
-		PickupLat:   43.238949,
-		PickupLng:   76.889709,
-		PickupAddress:  "Almaty Central Park",
-		DestLat:     43.222015,
-		DestLng:     76.851511,
-		DestAddress:    "Kok-Tobe Hill",
-		VehicleType: "ECONOMY",
+		PassengerID:   passengerID,
+		PickupLat:     43.238949,
+		PickupLng:     76.889709,
+		PickupAddress: "Almaty Central Park",
+		DestLat:       43.222015,
+		DestLng:       76.851511,
+		DestAddress:   "Kok-Tobe Hill",
+		VehicleType:   "ECONOMY",
 	}
 
 	resp1, err := rideService.CreateRide(ctx, req)
@@ -427,11 +427,11 @@ func TestIntegration_MultipleActiveRides(t *testing.T) {
 
 	// Try to create second ride while first is active
 	resp2, err := rideService.CreateRide(ctx, req)
-	
+
 	// Depending on business logic, this should either:
 	// 1. Fail with an error (preferred), or
 	// 2. Cancel the first ride and create the second
-	
+
 	// For now, we'll test that we can detect if both exist
 	if err == nil && resp2.RideID != "" {
 		t.Logf("Second ride created: %s (first ride may need to be cancelled)", resp2.RideID)
@@ -452,14 +452,14 @@ func TestIntegration_RideEventsLogging(t *testing.T) {
 
 	// Create ride
 	req := ride.CreateRideRequest{
-		PassengerID: passengerID,
-		PickupLat:   43.238949,
-		PickupLng:   76.889709,
-		PickupAddress:  "Almaty Central Park",
-		DestLat:     43.222015,
-		DestLng:     76.851511,
-		DestAddress:    "Kok-Tobe Hill",
-		VehicleType: "ECONOMY",
+		PassengerID:   passengerID,
+		PickupLat:     43.238949,
+		PickupLng:     76.889709,
+		PickupAddress: "Almaty Central Park",
+		DestLat:       43.222015,
+		DestLng:       76.851511,
+		DestAddress:   "Kok-Tobe Hill",
+		VehicleType:   "ECONOMY",
 	}
 
 	resp, err := rideService.CreateRide(ctx, req)

@@ -77,9 +77,9 @@ func (r *LocationUpdateRequest) Validate() error {
 }
 
 type StartRideRequest struct {
-	RideID    string `json:"ride_id"`
-	Latitude  float64   `json:"latitude"`
-	Longitude float64   `json:"longitude"`
+	RideID    string  `json:"ride_id"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
 }
 
 func (r *StartRideRequest) Validate() error {
