@@ -61,7 +61,6 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ride, err := h.service.CreateRide(r.Context(), inputCreateRide)
-
 	if err != nil {
 		http.Error(w, "failed to create ride: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -155,8 +154,7 @@ func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
-	h.manager.ServeWS(w, r,id)
+	h.manager.ServeWS(w, r, id)
 }
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
