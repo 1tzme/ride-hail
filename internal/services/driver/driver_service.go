@@ -11,7 +11,7 @@ import (
 	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/services/driver/repository"
 	"ride-hail/internal/services/driver/specification"
-	"ride-hail/internal/services/ride"
+	ride_domain "ride-hail/internal/services/ride/domain"
 	"ride-hail/internal/shared/core"
 	"ride-hail/internal/shared/events"
 	"ride-hail/pkg/mq"
@@ -189,7 +189,7 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	if err := s.spec.UpdateLocation(ctx, args); err != nil {
 		return uuid.Nil, err
 	}
-	
+
 	// Begin transaction
 	tx, err := s.txRepo.BeginTx(ctx)
 	if err != nil {
@@ -202,13 +202,13 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	}()
 
 	locationRepo := tx.DriverLocationRepository()
-	
+
 	// Move current location to history
 	err = locationRepo.MoveToHistory(ctx, args.DriverID)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	
+
 	// Create new location
 	location, err := locationRepo.Create(ctx, repository.CreateLocationParams{
 		DriverID:  args.DriverID,
@@ -218,13 +218,13 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	if err != nil {
 		return uuid.Nil, err
 	}
-	
+
 	// Commit transaction
 	err = tx.Commit(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	
+
 	return location.ID, nil
 }
 
@@ -237,7 +237,7 @@ func (s *DriverService) StartRide(ctx context.Context, req domain.StartRideReque
 	if err := s.spec.StartRide(ctx, req); err != nil {
 		return err
 	}
-	
+
 	// Use legacy transaction for now since we need to update both driver and ride
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -346,7 +346,7 @@ func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideReq
 	}
 
 	// Calculate final fare
-	fareCalculator := ride.NewFareCalculator()
+	fareCalculator := ride_domain.NewFareCalculator()
 	finalFare, err := fareCalculator.CalculateFare(
 		*rideRecord.VehicleType,
 		req.ActualDistanceKm,
@@ -359,7 +359,7 @@ func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideReq
 
 	// Complete ride
 	err = qtx.UpdateRideCompleted(ctx, sqlc.UpdateRideCompletedParams{
-		ID:       req.RideID,
+		ID:        req.RideID,
 		FinalFare: sqlc.NumericFromFloat(finalFare),
 	})
 	if err != nil {

@@ -1,14 +1,12 @@
-package ride
+package event
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"math"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/core"
@@ -17,11 +15,11 @@ import (
 	"ride-hail/pkg/uuid"
 	"ride-hail/pkg/ws"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rabbitmq/amqp091-go"
 )
 
+// RideEventConsumer handles incoming ride events from external services
 type RideEventConsumer struct {
 	db         *pgxpool.Pool
 	queries    *sqlc.Queries
@@ -51,6 +49,7 @@ func (s *RideEventConsumer) WriteChannel() chan ws.WriteToWs {
 func (s *RideEventConsumer) SetReadChannel(ch <-chan ws.ReadFromWs) {
 	s.readFromWs = ch
 }
+
 func (s *RideEventConsumer) SetAuthService(authService *auth.AuthService) {
 	s.auth = authService
 }
@@ -67,11 +66,11 @@ func (s *RideEventConsumer) Start(ctx context.Context) error {
 	g.Go(func() error {
 		return s.listenLocationUpdates(gCtx)
 	})
+
 	g.Go(func() error {
 		s.listenWs(gCtx)
 		return nil
 	})
-
 
 	return g.Wait()
 }
@@ -217,10 +216,6 @@ func (s *RideEventConsumer) handleDriverResponse(ctx context.Context, msg amqp09
 		return fmt.Errorf("failed to get ride: %w", err)
 	}
 
-	// TODO: Get driver info for richer notification
-	// In production, add a proper query: -- name: GetDriverByID :one
-	// For now, just send basic notification
-
 	// Build passenger notification with available data
 	notification := passengerNotification{
 		Type:       "ride_status_update",
@@ -282,6 +277,7 @@ func (s *RideEventConsumer) handleLocationUpdate(ctx context.Context, msg amqp09
 	if ride.Status == nil {
 		return nil
 	}
+
 	// Status is already a string, so we can use it directly
 	if *ride.Status != core.RideStatusMatched.String() &&
 		*ride.Status != core.RideStatusEnRoute.String() &&
@@ -289,11 +285,6 @@ func (s *RideEventConsumer) handleLocationUpdate(ctx context.Context, msg amqp09
 		*ride.Status != core.RideStatusInProgress.String() {
 		return nil
 	}
-
-	// Calculate ETA if we have pickup location
-	// For now, skip ETA calculation - would need a GetCoordinateByID query
-	// In production, add: -- name: GetCoordinateByID :one
-	// SELECT * FROM coordinates WHERE id = $1;
 
 	// Build location update for passenger
 	notification := passengerLocationUpdate{
@@ -321,94 +312,6 @@ func (s *RideEventConsumer) handleLocationUpdate(ctx context.Context, msg amqp09
 	return nil
 }
 
-// Helper function to calculate distance between two coordinates (Haversine formula)
-func calculateDistance(lat1, lon1, lat2, lon2 float64) float64 {
-	const earthRadius = 6371.0 // km
-
-	lat1Rad := lat1 * (math.Pi / 180.0)
-	lat2Rad := lat2 * (math.Pi / 180.0)
-	deltaLat := (lat2 - lat1) * (math.Pi / 180.0)
-	deltaLon := (lon2 - lon1) * (math.Pi / 180.0)
-
-	a := math.Sin(deltaLat/2)*math.Sin(deltaLat/2) +
-		math.Cos(lat1Rad)*math.Cos(lat2Rad)*
-			math.Sin(deltaLon/2)*math.Sin(deltaLon/2)
-	c := 2.0 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-
-	return earthRadius * c
-}
-
-func numericToFloat(n pgtype.Numeric) float64 {
-	floatVal, err := n.Float64Value()
-	if err != nil {
-		return 0
-	}
-	return floatVal.Float64
-}
-
-// Payload types for incoming messages
-type driverResponsePayload struct {
-	RideID         string                 `json:"ride_id"`
-	DriverID       string                 `json:"driver_id"`
-	Accepted       bool                   `json:"accepted"`
-	DriverLocation *driverLocationPayload `json:"driver_location,omitempty"`
-	Timestamp      time.Time              `json:"timestamp"`
-}
-
-type driverLocationPayload struct {
-	Lat float64 `json:"lat"`
-	Lng float64 `json:"lng"`
-}
-
-type locationUpdatePayload struct {
-	DriverID       string          `json:"driver_id"`
-	RideID         string          `json:"ride_id,omitempty"`
-	Location       locationPayload `json:"location"`
-	SpeedKmh       float64         `json:"speed_kmh"`
-	HeadingDegrees float64         `json:"heading_degrees"`
-	Timestamp      time.Time       `json:"timestamp"`
-}
-
-type locationPayload struct {
-	Lat float64 `json:"lat"`
-	Lng float64 `json:"lng"`
-}
-
-// Payload types for outgoing WebSocket messages
-type passengerNotification struct {
-	Type           string           `json:"type"`
-	RideID         string           `json:"ride_id"`
-	RideNumber     string           `json:"ride_number"`
-	Status         string           `json:"status"`
-	DriverInfo     *driverInfo      `json:"driver_info,omitempty"`
-	DriverLocation *locationPayload `json:"driver_location,omitempty"`
-	Message        string           `json:"message,omitempty"`
-}
-
-type driverInfo struct {
-	DriverID string      `json:"driver_id"`
-	Name     string      `json:"name"`
-	Rating   float64     `json:"rating"`
-	Vehicle  vehicleInfo `json:"vehicle"`
-}
-
-type vehicleInfo struct {
-	Make  string `json:"make"`
-	Model string `json:"model"`
-	Color string `json:"color"`
-	Plate string `json:"plate"`
-}
-
-type passengerLocationUpdate struct {
-	Type               string          `json:"type"`
-	RideID             string          `json:"ride_id"`
-	DriverLocation     locationPayload `json:"driver_location"`
-	SpeedKmh           float64         `json:"speed_kmh,omitempty"`
-	HeadingDegrees     float64         `json:"heading_degrees,omitempty"`
-	EstimatedArrival   *time.Time      `json:"estimated_arrival,omitempty"`
-	DistanceToPickupKm *float64        `json:"distance_to_pickup_km,omitempty"`
-}
-
 func (s *RideEventConsumer) listenWs(ctx context.Context) {
 	if s.readFromWs == nil {
 		slog.Error("set readFromWs channel")
@@ -428,10 +331,10 @@ func (s *RideEventConsumer) listenWs(ctx context.Context) {
 			if err := s.handleWsMessage(ctx, msg); err != nil {
 				slog.Error("failed to handle WS message", "error", err.Error())
 			}
-
 		}
 	}
 }
+
 func (s *RideEventConsumer) handleWsMessage(ctx context.Context, msg ws.ReadFromWs) error {
 	var auth struct {
 		Type  string `json:"type"`
@@ -445,7 +348,6 @@ func (s *RideEventConsumer) handleWsMessage(ctx context.Context, msg ws.ReadFrom
 	}
 
 	_, err := s.auth.ParseToken(auth.Token)
-
 	if err != nil {
 		return fmt.Errorf("invalid auth token: %w", err)
 	}

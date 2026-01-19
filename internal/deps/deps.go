@@ -10,6 +10,7 @@ import (
 	"ride-hail/internal/services/driver"
 	driver_api "ride-hail/internal/services/driver/api"
 	"ride-hail/internal/services/ride"
+	ride_api "ride-hail/internal/services/ride/api"
 	"ride-hail/internal/shared/config"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
@@ -32,7 +33,7 @@ type Container struct {
 	AdminService  *admin.AdminService
 
 	// APIs
-	RideApi   *ride.RideApi
+	RideApi   *ride_api.RideAPI
 	DriverApi *driver_api.DriverApi
 	AdminApi  *admin.AdminApi
 }
@@ -138,7 +139,7 @@ func (c *Container) initServices() {
 }
 
 func (c *Container) initAPIs(cfg config.Config) {
-	c.RideApi = ride.NewRideApi(c.AuthService, c.RideService, cfg.Ports.Ride())
+	c.RideApi = ride_api.NewRideAPI(c.AuthService, c.RideService, cfg.Ports.Ride())
 	c.DriverApi = driver_api.NewDriverApi(c.AuthService, c.DriverService, cfg.Ports.DriverLocation())
 	c.AdminApi = admin.NewAdminApi(c.AuthService, c.AdminService, cfg.Ports.Admin())
 }

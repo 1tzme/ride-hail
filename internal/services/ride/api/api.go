@@ -1,31 +1,32 @@
-package ride
+package api
 
 import (
 	"context"
 	"net/http"
 
 	"ride-hail/internal/auth"
+	"ride-hail/internal/services/ride"
 	"ride-hail/internal/shared/api"
 	"ride-hail/internal/shared/core"
 	"ride-hail/pkg/ws"
 )
 
-type RideApi struct {
+type RideAPI struct {
 	*api.BaseAPI
 	handler *handler
 }
 
-func NewRideApi(authService *auth.AuthService, ride *RideService, port string) *RideApi {
+func NewRideAPI(authService *auth.AuthService, rideSvc *ride.RideService, port string) *RideAPI {
 	base := api.NewBaseAPI(authService, port, core.UserRolePassenger, true)
-	handler := newHandler(ride, base.WebsocketManager, authService)
+	handler := newHandler(rideSvc, base.WebsocketManager, authService)
 
-	return &RideApi{
+	return &RideAPI{
 		BaseAPI: base,
 		handler: handler,
 	}
 }
 
-func (r *RideApi) Start() error {
+func (r *RideAPI) Start() error {
 	mux := http.NewServeMux()
 
 	chain := r.AuthChain()
@@ -41,10 +42,10 @@ func (r *RideApi) Start() error {
 	return r.BaseAPI.Start()
 }
 
-func (r *RideApi) StopServer(ctx context.Context) error {
+func (r *RideAPI) StopServer(ctx context.Context) error {
 	return r.BaseAPI.Stop(ctx)
 }
 
-func (r *RideApi) GetWebsocketManager() *ws.Manager {
+func (r *RideAPI) GetWebsocketManager() *ws.Manager {
 	return r.WebsocketManager
 }

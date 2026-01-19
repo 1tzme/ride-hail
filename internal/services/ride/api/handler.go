@@ -1,4 +1,4 @@
-package ride
+package api
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"ride-hail/internal/auth"
+	"ride-hail/internal/services/ride"
 	"ride-hail/internal/services/ride/infrastructure"
 	"ride-hail/internal/shared/core"
 	"ride-hail/internal/shared/httputil"
@@ -14,13 +15,13 @@ import (
 )
 
 type handler struct {
-	service   *RideService
+	service   *ride.RideService
 	wsService infrastructure.WebSocketService
 	manager   *ws.Manager // Deprecated: use wsService instead
 	auth      *auth.AuthService
 }
 
-func newHandler(service *RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
+func newHandler(service *ride.RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
 	wsService := infrastructure.NewWebSocketService()
 	return &handler{
 		service:   service,
@@ -38,7 +39,7 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Decode and validate request
-	var req CreateRideRequest
+	var req ride.CreateRideRequest
 	if !httputil.DecodeValidateAndRespond(w, r, &req) {
 		return
 	}
@@ -54,13 +55,13 @@ func (h handler) create(w http.ResponseWriter, r *http.Request) {
 	req.PassengerID = passengerID
 
 	// Create ride
-	ride, err := h.service.CreateRide(r.Context(), req)
+	rideResp, err := h.service.CreateRide(r.Context(), req)
 	if err != nil {
 		httputil.WriteInternalError(w, "failed to create ride: "+err.Error())
 		return
 	}
 
-	httputil.WriteJSON(w, http.StatusCreated, ride)
+	httputil.WriteJSON(w, http.StatusCreated, rideResp)
 }
 
 func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +80,7 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Read and validate cancel request
-	var cancelReq CancelRideRequest
+	var cancelReq ride.CancelRideRequest
 	if !httputil.DecodeValidateAndRespond(w, r, &cancelReq) {
 		return
 	}
