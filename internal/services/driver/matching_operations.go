@@ -73,8 +73,8 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 	location, locErr := qtx.GetDriverCurrentLocation(ctx, driverUUID)
 	if locErr == nil {
 		resp.DriverLocation = &driverLocationPayload{
-			Lat: NumericToFloat(location.Latitude),
-			Lng: NumericToFloat(location.Longitude),
+			Lat: sqlc.NumericToFloat(location.Latitude),
+			Lng: sqlc.NumericToFloat(location.Longitude),
 		}
 	}
 

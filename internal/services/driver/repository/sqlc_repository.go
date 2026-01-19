@@ -60,36 +60,23 @@ func (r *sqlcDriverRepository) UpdateEarnings(ctx context.Context, id uuid.UUID,
 	})
 }
 
-func (r *sqlcDriverRepository) GetAvailableNearby(ctx context.Context, params NearbyDriverParams) ([]Driver, error) {
-	drivers, err := r.queries.FindNearbyDrivers(ctx, sqlc.FindNearbyDriversParams{
-		StMakepoint:         params.Longitude,
-		StMakepoint_2:       params.Latitude,
-		VehicleType:         &params.VehicleType,
-		Limit:               params.Limit,
-		QwepgCatalognumeric: params.RadiusKm,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	result := make([]Driver, len(drivers))
-	for i, d := range drivers {
-		result[i] = Driver{
-			ID:            d.ID,
-			VehicleType:   d.VehicleType,
-			Status:        d.Status,
-			TotalEarnings: sqlc.NumericToFloat(d.Rating),
-		}
-	}
-	return result, nil
-}
-
 func (r *sqlcDriverRepository) mapDriverFromSqlc(driver sqlc.Driver) *Driver {
+	// Safely convert VehicleAttrs from any to []byte
+	var vehicleAttrs []byte
+	switch v := driver.VehicleAttrs.(type) {
+	case []byte:
+		vehicleAttrs = v
+	case string:
+		vehicleAttrs = []byte(v)
+	default:
+		vehicleAttrs = nil
+	}
+
 	return &Driver{
 		ID:            driver.ID,
 		LicenseNumber: driver.LicenseNumber,
 		VehicleType:   driver.VehicleType,
-		VehicleAttrs:  driver.VehicleAttrs.([]byte),
+		VehicleAttrs:  vehicleAttrs,
 		Status:        driver.Status,
 		IsVerified:    sqlc.BoolToBool(driver.IsVerified),
 		TotalRides:    int(sqlc.Int4ToInt32(driver.TotalRides)),

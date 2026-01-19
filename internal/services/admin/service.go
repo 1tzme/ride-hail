@@ -6,15 +6,10 @@ import (
 
 	"ride-hail/internal/services/admin/repository"
 	"ride-hail/pkg/sqlc"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AdminService struct {
-	// Legacy - to be removed
-	queries *sqlc.Queries
-	
-	// New repository-based architecture
+	queries   *sqlc.Queries
 	adminRepo repository.AdminRepository
 }
 
@@ -87,29 +82,6 @@ func (s *AdminService) GetSystemMetrics(ctx context.Context) (*SystemMetrics, er
 	}
 
 	return metrics, nil
-}
-
-// Helper function to convert pgtype.Numeric or interface{} to float64
-func numericToFloat64(val interface{}) float64 {
-	if val == nil {
-		return 0.0
-	}
-
-	// Check if it's a pgtype.Numeric
-	if num, ok := val.(pgtype.Numeric); ok {
-		f8, err := num.Float64Value()
-		if err != nil || !f8.Valid {
-			return 0.0
-		}
-		return f8.Float64
-	}
-
-	// Check if it's already a float64
-	if f64, ok := val.(float64); ok {
-		return f64
-	}
-
-	return 0.0
 }
 
 // GetDriverDistribution retrieves driver count by vehicle type

@@ -1,13 +1,10 @@
 package api
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 
 	"ride-hail/internal/auth"
 	"ride-hail/internal/services/ride"
-	"ride-hail/internal/services/ride/infrastructure"
 	"ride-hail/internal/shared/core"
 	"ride-hail/internal/shared/httputil"
 	"ride-hail/pkg/uuid"
@@ -16,18 +13,15 @@ import (
 
 type handler struct {
 	service   *ride.RideService
-	wsService infrastructure.WebSocketService
-	manager   *ws.Manager // Deprecated: use wsService instead
+	manager   *ws.Manager
 	auth      *auth.AuthService
 }
 
 func newHandler(service *ride.RideService, manager *ws.Manager, auth *auth.AuthService) *handler {
-	wsService := infrastructure.NewWebSocketService()
 	return &handler{
-		service:   service,
-		wsService: wsService,
-		manager:   manager, // Keep for backward compatibility temporarily
-		auth:      auth,
+		service: service,
+		manager: manager,
+		auth:    auth,
 	}
 }
 
@@ -118,47 +112,34 @@ func (h handler) websocket(w http.ResponseWriter, r *http.Request) {
 
 func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 	var input auth.RegisterInput
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if err := httputil.DecodeJSONBody(r, &input); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 
 	token, err := h.auth.SignUp(r.Context(), input, core.UserRolePassenger)
 	if err != nil {
-		http.Error(w, "failed to register user: "+err.Error(), http.StatusBadRequest)
+		httputil.WriteError(w, http.StatusBadRequest, "failed to register user: "+err.Error())
 		return
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	w.Write([]byte(token))
+	_, _ = w.Write([]byte(token))
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
 	var input auth.LoginInput
-
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-	if err := json.Unmarshal(data, &input); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if err := httputil.DecodeJSONBody(r, &input); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 
 	token, err := h.auth.LogIn(r.Context(), input)
 	if err != nil {
-		http.Error(w, "failed to login: "+err.Error(), http.StatusUnauthorized)
+		httputil.WriteUnauthorized(w, "failed to login: "+err.Error())
 		return
 	}
 
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(token))
+	_, _ = w.Write([]byte(token))
 }

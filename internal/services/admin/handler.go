@@ -174,7 +174,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	w.Write([]byte(token))
+	_, _ = w.Write([]byte(token))
 }
 
 func (h handler) login(w http.ResponseWriter, r *http.Request) {
@@ -191,5 +191,5 @@ func (h handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(token))
+	_, _ = w.Write([]byte(token))
 }

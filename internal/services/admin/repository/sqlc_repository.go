@@ -62,16 +62,7 @@ func (r *sqlcAdminRepository) GetCancellationRate(ctx context.Context) (float64,
 	if err != nil {
 		return 0, err
 	}
-	
-	if rate == nil {
-		return 0, nil
-	}
-	
-	if val, ok := rate.(float64); ok {
-		return val, nil
-	}
-	
-	return 0, nil
+	return numericToFloat64(rate), nil
 }
 
 // Helper function to convert pgtype.Numeric or interface{} to float64

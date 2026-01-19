@@ -2,8 +2,6 @@ package driver
 
 import (
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // WebSocket envelope
@@ -78,13 +76,4 @@ type driverStatusPayload struct {
 	Status    string    `json:"status"`
 	RideID    string    `json:"ride_id,omitempty"`
 	Timestamp time.Time `json:"timestamp"`
-}
-
-// Helper function to convert pgtype.Numeric to float64
-func NumericToFloat(n pgtype.Numeric) float64 {
-	floatVal, err := n.Float64Value()
-	if err != nil {
-		return 0
-	}
-	return floatVal.Float64
 }

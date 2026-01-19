@@ -72,35 +72,11 @@ func (r *RideService) StartTicker(ctx context.Context) {
 	}
 }
 
-// Helper functions
-
 // generateRideNumber creates a unique ride number based on date and counter
 func (s *RideService) generateRideNumber(date time.Time, counter int) string {
 	datePart := date.Format("20060102")
 	seq := fmt.Sprintf("%03d", counter)
 	return fmt.Sprintf("RIDE_%s_%s", datePart, seq)
-}
-
-// RideRate defines pricing structure
-type RideRate struct {
-	Base   float64
-	PerKm  float64
-	PerMin float64
-}
-
-// Rates contains default fare rates for each vehicle type
-var Rates = map[string]RideRate{
-	"ECONOMY": {500, 100, 50},
-	"PREMIUM": {800, 120, 60},
-	"XL":      {1000, 150, 75},
-}
-
-// calculateFare computes ride fare based on vehicle type, distance and duration
-func (r *RideService) calculateFare(rideType string, km float64, minutes int) float64 {
-	rate := Rates[rideType]
-	return rate.Base +
-		(km * rate.PerKm) +
-		(float64(minutes) * rate.PerMin)
 }
 
 // Validation methods

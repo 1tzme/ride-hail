@@ -8,29 +8,6 @@ import (
 	"ride-hail/pkg/uuid"
 )
 
-type RegisterDriverInput struct {
-	UserID        uuid.UUID
-	LicenseNumber string
-	VehicleType   string
-	VehicleAttrs  map[string]interface{}
-}
-
-func (r *RegisterDriverInput) Validate() error {
-	if r.UserID.IsZero() {
-		return errors.New("user_id is required")
-	}
-	if err := validation.ValidateRequired("license_number", r.LicenseNumber); err != nil {
-		return err
-	}
-	if err := validation.ValidateRequired("vehicle_type", r.VehicleType); err != nil {
-		return err
-	}
-	if err := validation.ValidateOneOf("vehicle_type", r.VehicleType, []string{"ECONOMY", "PREMIUM", "XL"}); err != nil {
-		return err
-	}
-	return nil
-}
-
 type OnlineRequest struct {
 	DriverID  uuid.UUID
 	Latitude  float64 `json:"latitude"`
@@ -138,11 +115,11 @@ type StartRideResponse struct {
 }
 
 type CompleteRideResponse struct {
-	RideID         string    `json:"ride_id"`
-	Status         string    `json:"status"`
-	CompletedAt    time.Time `json:"completed_at"`
-	DriverEarnings float64   `json:"driver_earnings"`
-	Message        string    `json:"message"`
+	RideID      string    `json:"ride_id"`
+	Status      string    `json:"status"`
+	FinalFare   float64   `json:"final_fare"`
+	CompletedAt time.Time `json:"completed_at"`
+	Message     string    `json:"message"`
 }
 
 // Note: ErrorResponse removed - use internal/shared/errors.ErrorResponse instead

@@ -19,7 +19,7 @@ import (
 func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (CreateRideResponse, error) {
 	distanceKm := geo.Distance(req.PickupLat, req.PickupLng, req.DestLat, req.DestLng)
 	durationMin := int(distanceKm * 3)
-	fare := s.calculateFare(req.VehicleType, distanceKm, durationMin)
+	fare, _ := s.fareCalc.CalculateFare(req.VehicleType, distanceKm, float64(durationMin), 1.0)
 
 	// Use shared transaction utility
 	ride, err := shared_repo.ExecuteInTransactionWithResult(ctx, s.txRepo, func(tx repository.Transaction) (*repository.Ride, error) {
@@ -87,7 +87,6 @@ func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (Cr
 
 		return ride, nil
 	})
-
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
@@ -168,7 +167,6 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 
 		return cancelledRide, nil
 	})
-
 	if err != nil {
 		return CancelRideResponse{}, err
 	}

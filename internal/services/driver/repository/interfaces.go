@@ -15,7 +15,6 @@ type DriverRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*Driver, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status core.DriverStatus) error
 	UpdateEarnings(ctx context.Context, id uuid.UUID, earnings float64) error
-	GetAvailableNearby(ctx context.Context, params NearbyDriverParams) ([]Driver, error)
 }
 
 // DriverSessionRepository defines operations for driver sessions
@@ -71,15 +70,6 @@ type Driver struct {
 	TotalEarnings float64
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
-}
-
-// NearbyDriverParams contains parameters for finding nearby drivers
-type NearbyDriverParams struct {
-	Latitude    float64
-	Longitude   float64
-	RadiusKm    float64
-	VehicleType string
-	Limit       int
 }
 
 // DriverSession represents a driver session
