@@ -17,10 +17,10 @@ type publishTask struct {
 }
 
 type Publisher struct {
-	pool    []*WorkerPublisher
-	taskCh  chan publishTask
-	closed  atomic.Bool
-	wg      sync.WaitGroup
+	pool   []*WorkerPublisher
+	taskCh chan publishTask
+	closed atomic.Bool
+	wg     sync.WaitGroup
 }
 
 type WorkerPublisher struct {

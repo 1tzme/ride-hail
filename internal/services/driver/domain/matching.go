@@ -1,9 +1,10 @@
 package domain
 
 import (
+	"time"
+
 	"ride-hail/internal/shared/events"
 	"ride-hail/pkg/uuid"
-	"time"
 )
 
 type WsEnvelope struct {

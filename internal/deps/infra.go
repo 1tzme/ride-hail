@@ -79,13 +79,14 @@ func WithPublisherConnection(ctx context.Context, config config.Config) infraOpt
 		if err != nil {
 			return fmt.Errorf("rabbit connect: %w", err)
 		}
-		deps.Publisher, err = mq.NewPublisherPool(conn,10)
+		deps.Publisher, err = mq.NewPublisherPool(conn, 10)
 		if err != nil {
 			return fmt.Errorf("create publisher pool: %w", err)
 		}
 		return nil
 	}
 }
+
 func WithListenerConnection(ctx context.Context, config config.Config) infraOption {
 	return func(deps *InfraDeps) error {
 		conn, err := amqp.DialConfig(
@@ -107,7 +108,6 @@ func WithListenerConnection(ctx context.Context, config config.Config) infraOpti
 }
 
 func (deps *InfraDeps) CloseInfraDeps() error {
-
 	if deps.Pool != nil {
 		deps.Pool.Close()
 	}

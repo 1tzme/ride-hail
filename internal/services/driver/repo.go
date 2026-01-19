@@ -135,13 +135,11 @@ func endedSession(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) (re
 		SessionID:      endedSession.ID,
 		SessionSummary: summary,
 	}, nil
-
 }
 
 func findNearbyDrivers(ctx context.Context, qtx sqlc.Querier, rideRequestEvent events.RideRequestedEvent) ([]sqlc.FindNearbyDriversRow, error) {
-
 	vehicleType := rideRequestEvent.VehicleType.String()
-	fmt.Println("werqwerwqe",rideRequestEvent.MaxDistanceKm)
+	fmt.Println("werqwerwqe", rideRequestEvent.MaxDistanceKm)
 
 	nearbyDrivers, err := qtx.FindNearbyDrivers(ctx, sqlc.FindNearbyDriversParams{
 		StMakepoint:         rideRequestEvent.PickupLocation.Longitude,

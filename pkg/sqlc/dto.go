@@ -49,7 +49,6 @@ func Int4ToInt32(i pgtype.Int4) int32 {
 		return 0
 	}
 	return i.Int32
-
 }
 
 func NumericToFloat(n pgtype.Numeric) float64 {

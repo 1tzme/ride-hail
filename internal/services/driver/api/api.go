@@ -55,7 +55,6 @@ func (d *DriverApi) Start() error {
 }
 
 func (d *DriverApi) StopServer(ctx context.Context) error {
-
 	return d.server.Shutdown(ctx)
 }
 

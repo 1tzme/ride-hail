@@ -153,7 +153,6 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		return err
 	}
 	nearbyDrivers, err := findNearbyDrivers(ctx, s.queries, rideRequestEvent)
-
 	if err != nil {
 		return err
 	}
@@ -263,7 +262,6 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 	qtx := s.queries.WithTx(tx)
 
 	err = qtx.UpdateRideMatched(ctx, sqlc.UpdateRideMatchedParams{DriverID: &driverUUID, ID: rideUUID})
-
 	if err != nil {
 		return err
 	}

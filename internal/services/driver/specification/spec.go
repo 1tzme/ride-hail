@@ -30,7 +30,6 @@ func NewDriverSpecification(queries *sqlc.Queries) *DriverSpecification {
 }
 
 func (s *DriverSpecification) Online(ctx context.Context, arg domain.OnlineRequest) (uuid.UUID, error) {
-
 	if err := arg.Validate(); err != nil {
 		return uuid.Nil, appErrors.NewInvalidInputError(err.Error())
 	}
@@ -104,7 +103,6 @@ func (s *DriverSpecification) UpdateLocation(ctx context.Context, arg domain.Loc
 }
 
 func (s *DriverSpecification) StartRide(ctx context.Context, arg domain.StartRideInput) error {
-
 	return nil
 }
 

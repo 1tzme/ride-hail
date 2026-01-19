@@ -21,7 +21,6 @@ type CreateRideRequest struct {
 }
 
 func (r *CreateRideRequest) Validate() error {
-
 	if r.PickupLat < -90 || r.PickupLat > 90 {
 		return fmt.Errorf("pickup_latitude must be between -90 and 90")
 	}

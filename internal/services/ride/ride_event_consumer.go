@@ -47,6 +47,7 @@ func (s *RideEventConsumer) WriteChannel() chan ws.WriteToWs {
 func (s *RideEventConsumer) SetReadChannel(ch <-chan ws.ReadFromWs) {
 	s.readFromWs = ch
 }
+
 func (s *RideEventConsumer) SetAuthService(authService *auth.AuthService) {
 	s.auth = authService
 }
@@ -241,6 +242,7 @@ func (s *RideEventConsumer) listenWs(ctx context.Context) {
 		}
 	}
 }
+
 func (s *RideEventConsumer) handleWsMessage(ctx context.Context, msg ws.ReadFromWs) error {
 	var auth struct {
 		Type  string `json:"type"`
@@ -254,7 +256,6 @@ func (s *RideEventConsumer) handleWsMessage(ctx context.Context, msg ws.ReadFrom
 	}
 
 	_, err := s.auth.ParseToken(auth.Token)
-
 	if err != nil {
 		return fmt.Errorf("invalid auth token: %w", err)
 	}

@@ -58,7 +58,6 @@ func (s *DriverService) RegisterDriver(ctx context.Context, arg domain.RegisterD
 		Status:        core.DriverStatusOffline.String(),
 		IsVerified:    sqlc.BoolFromBool(true),
 	})
-
 	if err != nil {
 		return fmt.Errorf("failed to create driver: %w", err)
 	}
@@ -166,7 +165,6 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	qtx := s.queries.WithTx(tx)
 
 	err = moveLocationToHistory(ctx, qtx, args)
-
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -299,7 +297,7 @@ func (s *DriverService) Complete(ctx context.Context, args domain.CompleteRideIn
 		return fmt.Errorf("ride vehicle type is missing")
 	}
 
-	t , err := core.GetFromStringVehicleType(*rideRecord.VehicleType)
+	t, err := core.GetFromStringVehicleType(*rideRecord.VehicleType)
 	if err != nil {
 		return err
 	}

@@ -323,6 +323,7 @@ func (vt VehicleType) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(vt.String())
 }
+
 func (vt *VehicleType) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		return fmt.Errorf("invalid VehicleType")

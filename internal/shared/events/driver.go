@@ -1,10 +1,11 @@
 package events
 
 import (
+	"time"
+
 	"ride-hail/internal/shared/core"
 	sharedmodels "ride-hail/internal/shared/shared_models"
 	"ride-hail/pkg/uuid"
-	"time"
 )
 
 type DriverLocationUpdatedEvent struct {
@@ -52,7 +53,8 @@ func (e DriverCancelledEvent) Name() string {
 func (e DriverCancelledEvent) Payload() []byte {
 	return marshalPayload(e)
 }
-//not event just a helper 
+
+// not event just a helper
 type RideId struct {
 	RideID uuid.UUID `json:"ride_id"`
 }

@@ -94,7 +94,7 @@ func (s *SensitiveDataSanitizer) Sanitize(input string) string {
 // SanitizeMap sanitizes values in a map (recursive for nested maps)
 func (s *SensitiveDataSanitizer) SanitizeMap(data map[string]interface{}) map[string]interface{} {
 	sanitized := make(map[string]interface{})
-	
+
 	sensitiveKeys := map[string]bool{
 		"password":      true,
 		"password_hash": true,
@@ -107,16 +107,16 @@ func (s *SensitiveDataSanitizer) SanitizeMap(data map[string]interface{}) map[st
 		"credit_card":   true,
 		"card_number":   true,
 	}
-	
+
 	for key, value := range data {
 		lowerKey := strings.ToLower(key)
-		
+
 		// Check if key is sensitive
 		if sensitiveKeys[lowerKey] {
 			sanitized[key] = "[REDACTED]"
 			continue
 		}
-		
+
 		// Recursively sanitize nested maps
 		switch v := value.(type) {
 		case map[string]interface{}:
@@ -127,6 +127,6 @@ func (s *SensitiveDataSanitizer) SanitizeMap(data map[string]interface{}) map[st
 			sanitized[key] = value
 		}
 	}
-	
+
 	return sanitized
 }

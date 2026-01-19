@@ -35,7 +35,7 @@ func RideRun(ctx context.Context, config config.Config) error {
 	}
 
 	api, err := deps.NewApiDeps(
-		deps.WithRideApi(ctx,app, config),
+		deps.WithRideApi(ctx, app, config),
 	)
 	if err != nil {
 		return err

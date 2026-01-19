@@ -2,6 +2,7 @@ package ride
 
 import (
 	"context"
+
 	"ride-hail/internal/services/ride/models"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"

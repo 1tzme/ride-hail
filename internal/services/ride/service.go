@@ -86,7 +86,6 @@ func (s *RideService) CreateRide(ctx context.Context, req models.CreateRideReque
 		return models.CreateRideResponse{}, fmt.Errorf("failed to increment counter: %w", err)
 	}
 	pickup, err := createCoordinatesRecord(ctx, qTx, req)
-
 	if err != nil {
 		return models.CreateRideResponse{}, err
 	}
@@ -174,7 +173,6 @@ func (s *RideService) generateRideNumber(date time.Time, counter int) string {
 
 func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passengerID uuid.UUID, reason string) (models.CancelRideResponse, error) {
 	ride, err := s.queries.GetRideByID(ctx, rideID)
-
 	if err != nil {
 		return models.CancelRideResponse{}, fmt.Errorf("ride not found: %w", err)
 	}

@@ -1,10 +1,11 @@
 package events
 
 import (
+	"time"
+
 	"ride-hail/internal/shared/core"
 	sharedmodels "ride-hail/internal/shared/shared_models"
 	"ride-hail/pkg/uuid"
-	"time"
 )
 
 type RideRequestedEvent struct {

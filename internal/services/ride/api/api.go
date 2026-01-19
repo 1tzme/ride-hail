@@ -18,7 +18,7 @@ type RideApi struct {
 	server           *http.Server
 }
 
-func NewRideApi(ctx context.Context,authService *auth.AuthService, ride *ride.RideService, port string) *RideApi {
+func NewRideApi(ctx context.Context, authService *auth.AuthService, ride *ride.RideService, port string) *RideApi {
 	wsManager := ws.NewManager()
 
 	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRolePassenger)
