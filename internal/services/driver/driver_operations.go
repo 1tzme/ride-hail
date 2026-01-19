@@ -2,81 +2,23 @@ package driver
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"ride-hail/internal/services/driver/domain"
 	"ride-hail/internal/services/driver/repository"
-	"ride-hail/internal/services/driver/specification"
 	ride_domain "ride-hail/internal/services/ride/domain"
 	"ride-hail/internal/shared/core"
-	"ride-hail/internal/shared/events"
-	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-const driverEarningsRate = 0.8
-
-type DriverService struct {
-	// Legacy - to be removed
-	db      *pgxpool.Pool
-	queries *sqlc.Queries
-
-	// New repository-based architecture
-	txRepo       repository.TransactionalDriverRepository
-	driverRepo   repository.DriverRepository
-	sessionRepo  repository.DriverSessionRepository
-	locationRepo repository.DriverLocationRepository
-
-	publisher *mq.Publisher
-	spec      *specification.DriverSpecification
-}
-
-func NewDriverService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher) *DriverService {
-	return &DriverService{
-		db:           db,
-		queries:      queries,
-		txRepo:       repository.NewTransactionalDriverRepository(db),
-		driverRepo:   repository.NewDriverRepository(queries),
-		sessionRepo:  repository.NewDriverSessionRepository(queries),
-		locationRepo: repository.NewDriverLocationRepository(queries),
-		publisher:    publisher,
-		spec:         specification.NewDriverSpecification(queries),
-	}
-}
-
-func (s *DriverService) RegisterDriver(ctx context.Context, userID uuid.UUID, licenseNumber string, vehicleType string, vehicleAttrs map[string]interface{}) error {
-	vehicleAttrsJSON, err := json.Marshal(vehicleAttrs)
-	if err != nil {
-		return fmt.Errorf("failed to marshal vehicle_attrs: %w", err)
-	}
-
-	_, err = s.driverRepo.Create(ctx, repository.CreateDriverParams{
-		ID:            userID,
-		LicenseNumber: licenseNumber,
-		VehicleType:   vehicleType,
-		VehicleAttrs:  vehicleAttrsJSON,
-		Status:        core.DriverStatusOffline.String(),
-		IsVerified:    false,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to create driver: %w", err)
-	}
-
-	return nil
-}
-
+// Online transitions a driver to online status and creates a new session
 func (s *DriverService) Online(ctx context.Context, req domain.OnlineRequest) (sessionID uuid.UUID, err error) {
 	_, specErr := s.spec.Online(ctx, req)
-
 	if specErr != nil {
 		return uuid.Nil, fmt.Errorf("driver cannot go online: %w", specErr)
 	}
@@ -127,6 +69,7 @@ func (s *DriverService) Online(ctx context.Context, req domain.OnlineRequest) (s
 	return session.ID, nil
 }
 
+// Offline transitions a driver to offline status and ends their session
 func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) (*domain.OfflineResponse, error) {
 	if err := s.spec.Offline(ctx, driverID); err != nil {
 		return nil, err
@@ -185,6 +128,7 @@ func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) (*domai
 	}, nil
 }
 
+// Location updates a driver's current location
 func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdateRequest) (id uuid.UUID, err error) {
 	if err := s.spec.UpdateLocation(ctx, args); err != nil {
 		return uuid.Nil, err
@@ -228,6 +172,7 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	return location.ID, nil
 }
 
+// StartRide handles driver starting a ride
 func (s *DriverService) StartRide(ctx context.Context, req domain.StartRideRequest) error {
 	rideID, err := uuid.FromString(req.RideID)
 	if err != nil {
@@ -268,54 +213,20 @@ func (s *DriverService) StartRide(ctx context.Context, req domain.StartRideReque
 		return err
 	}
 
-	now := time.Now().UTC()
-	slog.Debug("Driver starting ride", slog.String("ride_id", rideID.String()), slog.String("driver_id", req.DriverID.String()), slog.Float64("latitude", req.Latitude), slog.Float64("longitude", req.Longitude))
-
 	// Publish ride started event
-	rideStartedEvent := events.RideStartedEvent{
-		RideID:    rideID,
-		DriverID:  req.DriverID,
-		Timestamp: now,
-	}
-	slog.Debug("Publishing ride started event", slog.Any("event", rideStartedEvent))
-
-	err = s.publisher.Publish(ctx, mq.PublishArgs{
-		Exchange: "ride_topic",
-		RouteKey: fmt.Sprintf("ride.status.%s", core.RideStatusInProgress.String()),
-		Message: amqp.Publishing{
-			ContentType: "application/json",
-			Body:        rideStartedEvent.Payload(),
-		},
-	})
-	if err != nil {
+	if err := s.publishRideStartedEvent(ctx, rideID, req.DriverID, req.Latitude, req.Longitude); err != nil {
 		return err
 	}
-	slog.Debug("Published ride started event", slog.Any("event", rideStartedEvent))
 
 	// Publish driver status change event
-	driverStatusEvent := events.RideStatusChangedEvent{
-		RideID:    rideID,
-		OldStatus: core.DriverStatusAvailable.String(),
-		NewStatus: core.DriverStatusBusy.String(),
-		DriverID:  &req.DriverID,
-		Timestamp: now,
-	}
-	slog.Debug("Publishing driver status change event", slog.Any("event", driverStatusEvent))
-	err = s.publisher.Publish(ctx, mq.PublishArgs{
-		Exchange: "driver_topic",
-		RouteKey: fmt.Sprintf("driver.status.%s", req.DriverID.String()),
-		Message: amqp.Publishing{
-			ContentType: "application/json",
-			Body:        driverStatusEvent.Payload(),
-		},
-	})
-	if err != nil {
+	if err := s.publishDriverStatusChangeEvent(ctx, rideID, req.DriverID, core.DriverStatusAvailable, core.DriverStatusBusy); err != nil {
 		return err
 	}
 
 	return nil
 }
 
+// Complete handles ride completion by driver
 func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideRequest) error {
 	if err := s.spec.CompleteRide(ctx, req); err != nil {
 		return err
@@ -384,8 +295,6 @@ func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideReq
 		return err
 	}
 
-	now := time.Now().UTC()
-
 	// Update session earnings if session exists
 	session, sessionErr := qtx.GetCurrentDriverSession(ctx, req.DriverID)
 	if sessionErr == nil {
@@ -401,41 +310,12 @@ func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideReq
 	}
 
 	// Publish ride completed event
-	rideCompletedEvent := events.RideCompletedEvent{
-		RideID:    req.RideID,
-		DriverID:  req.DriverID,
-		FinalFare: finalFare,
-		Timestamp: now,
-	}
-	err = s.publisher.Publish(ctx, mq.PublishArgs{
-		Exchange: "ride_topic",
-		RouteKey: fmt.Sprintf("ride.status.%s", core.RideStatusCompleted.String()),
-		Message: amqp.Publishing{
-			ContentType: "application/json",
-			Body:        rideCompletedEvent.Payload(),
-		},
-	})
-	if err != nil {
+	if err := s.publishRideCompletedEvent(ctx, req.RideID, req.DriverID, finalFare); err != nil {
 		return err
 	}
 
 	// Publish driver status change event
-	driverStatusEvent := events.RideStatusChangedEvent{
-		RideID:    req.RideID,
-		OldStatus: core.DriverStatusBusy.String(),
-		NewStatus: core.DriverStatusAvailable.String(),
-		DriverID:  &req.DriverID,
-		Timestamp: now,
-	}
-	err = s.publisher.Publish(ctx, mq.PublishArgs{
-		Exchange: "driver_topic",
-		RouteKey: fmt.Sprintf("driver.status.%s", req.DriverID.String()),
-		Message: amqp.Publishing{
-			ContentType: "application/json",
-			Body:        driverStatusEvent.Payload(),
-		},
-	})
-	if err != nil {
+	if err := s.publishDriverStatusChangeEvent(ctx, req.RideID, req.DriverID, core.DriverStatusBusy, core.DriverStatusAvailable); err != nil {
 		return err
 	}
 
