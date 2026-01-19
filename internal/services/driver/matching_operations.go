@@ -28,7 +28,7 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 		return err
 	}
 
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -40,7 +40,7 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 		}
 	}()
 
-	qtx := s.queries.WithTx(tx)
+	qtx := s.Queries.WithTx(tx)
 
 	// Atomically update ride - only succeeds if driver_id is NULL and status is valid
 	rowsAffected, err := qtx.UpdateRideMatched(ctx, sqlc.UpdateRideMatchedParams{
@@ -83,7 +83,7 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 		return err
 	}
 
-	if err = s.publisher.Publish(ctx, mq.PublishArgs{
+	if err = s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
 		RouteKey: fmt.Sprintf("driver.response.%s", rideID),
 		Message: amqp091.Publishing{
@@ -105,7 +105,7 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 		return err
 	}
 
-	return s.publisher.Publish(ctx, mq.PublishArgs{
+	return s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
 		RouteKey: fmt.Sprintf("driver.status.%s", driverID),
 		Message: amqp091.Publishing{
@@ -136,7 +136,7 @@ func (s *MatchingService) Reject(ctx context.Context, driverID, rideID string) e
 		return err
 	}
 
-	return s.publisher.Publish(ctx, mq.PublishArgs{
+	return s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
 		RouteKey: fmt.Sprintf("driver.response.%s", rideID),
 		Message: amqp091.Publishing{
@@ -168,7 +168,7 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		return errors.New("ride_type is required")
 	}
 
-	nearbyDrivers, err := s.queries.FindNearbyDrivers(ctx, sqlc.FindNearbyDriversParams{
+	nearbyDrivers, err := s.Queries.FindNearbyDrivers(ctx, sqlc.FindNearbyDriversParams{
 		StMakepoint:         req.PickupLocation.Lng,
 		StMakepoint_2:       req.PickupLocation.Lat,
 		VehicleType:         &vehicleType,

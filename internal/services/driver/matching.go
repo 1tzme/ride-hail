@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"ride-hail/internal/auth"
+	"ride-hail/internal/shared/service"
 	"ride-hail/pkg/group"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
@@ -21,10 +22,9 @@ import (
 
 // MatchingService handles real-time driver-ride matching via RabbitMQ and WebSocket
 type MatchingService struct {
-	db             *pgxpool.Pool
-	queries        *sqlc.Queries
+	*service.BaseService
+
 	consumer       *amqp091.Connection
-	publisher      *mq.Publisher
 	wsReadCh       <-chan ws.ReadFromWs
 	wsWriteCh      chan ws.WriteToWs
 	wg             sync.WaitGroup
@@ -37,9 +37,7 @@ type MatchingService struct {
 // NewMatchingService creates a new matching service instance
 func NewMatchingService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection, authService *auth.AuthService) *MatchingService {
 	return &MatchingService{
-		db:             db,
-		queries:        queries,
-		publisher:      publisher,
+		BaseService:    service.NewBaseService(db, queries, publisher),
 		consumer:       consumer,
 		auth:           authService,
 		wsWriteCh:      make(chan ws.WriteToWs),

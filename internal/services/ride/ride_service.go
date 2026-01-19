@@ -10,6 +10,7 @@ import (
 	"ride-hail/internal/services/ride/event"
 	"ride-hail/internal/services/ride/repository"
 	"ride-hail/internal/shared/core"
+	"ride-hail/internal/shared/service"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
@@ -20,17 +21,14 @@ import (
 
 // RideService handles core ride business logic and orchestration
 type RideService struct {
-	// Legacy - to be removed
-	queries *sqlc.Queries
-	db      *pgxpool.Pool
+	*service.BaseService
 
-	// New repository-based architecture
+	// Repository-based architecture
 	txRepo         repository.TransactionalRepository
 	rideRepo       repository.RideRepository
 	coordinateRepo repository.CoordinateRepository
 	rideEventRepo  repository.RideEventRepository
 
-	publisher    *mq.Publisher
 	consumer     *amqp091.Connection
 	stateMachine *domain.RideStateMachine
 	fareCalc     *domain.FareCalculator
@@ -38,13 +36,11 @@ type RideService struct {
 
 func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher, consumer *amqp091.Connection) *RideService {
 	return &RideService{
-		db:             db,
-		queries:        queries,
+		BaseService:    service.NewBaseService(db, queries, publisher),
 		txRepo:         repository.NewTransactionalRepository(db),
 		rideRepo:       repository.NewRideRepository(queries),
 		coordinateRepo: repository.NewCoordinateRepository(queries),
 		rideEventRepo:  repository.NewRideEventRepository(queries),
-		publisher:      publisher,
 		consumer:       consumer,
 		stateMachine:   &domain.RideStateMachine{},
 		fareCalc:       domain.NewFareCalculator(),
@@ -52,7 +48,7 @@ func NewRideService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publi
 }
 
 func (r *RideService) NewRideEventConsumer() *event.RideEventConsumer {
-	return event.NewRideEventConsumer(r.db, r.queries, r.consumer)
+	return event.NewRideEventConsumer(r.DB, r.Queries, r.consumer)
 }
 
 // StartTicker runs a periodic task to cancel timed-out rides

@@ -10,6 +10,7 @@ import (
 	"ride-hail/internal/services/driver/repository"
 	ride_domain "ride-hail/internal/services/ride/domain"
 	"ride-hail/internal/shared/core"
+	shared_repo "ride-hail/internal/shared/repository"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
 
@@ -23,50 +24,34 @@ func (s *DriverService) Online(ctx context.Context, req domain.OnlineRequest) (s
 		return uuid.Nil, fmt.Errorf("driver cannot go online: %w", specErr)
 	}
 
-	// Begin transaction
-	tx, err := s.txRepo.BeginTx(ctx)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	defer func() {
-		if err != nil {
-			tx.Rollback(ctx)
+	// Use shared transaction utility to eliminate boilerplate
+	return shared_repo.ExecuteInTransactionWithResult(ctx, s.txRepo, func(tx repository.DriverTransaction) (uuid.UUID, error) {
+		driverRepo := tx.DriverRepository()
+		sessionRepo := tx.DriverSessionRepository()
+		locationRepo := tx.DriverLocationRepository()
+
+		// Update driver status to available
+		if err := driverRepo.UpdateStatus(ctx, req.DriverID, core.DriverStatusAvailable); err != nil {
+			return uuid.Nil, err
 		}
-	}()
 
-	driverRepo := tx.DriverRepository()
-	sessionRepo := tx.DriverSessionRepository()
-	locationRepo := tx.DriverLocationRepository()
+		// Create driver location
+		if _, err := locationRepo.Create(ctx, repository.CreateLocationParams{
+			DriverID:  req.DriverID,
+			Latitude:  req.Latitude,
+			Longitude: req.Longitude,
+		}); err != nil {
+			return uuid.Nil, err
+		}
 
-	// Update driver status to available
-	err = driverRepo.UpdateStatus(ctx, req.DriverID, core.DriverStatusAvailable)
-	if err != nil {
-		return uuid.Nil, err
-	}
+		// Create driver session
+		session, err := sessionRepo.Create(ctx, req.DriverID)
+		if err != nil {
+			return uuid.Nil, err
+		}
 
-	// Create driver location
-	_, err = locationRepo.Create(ctx, repository.CreateLocationParams{
-		DriverID:  req.DriverID,
-		Latitude:  req.Latitude,
-		Longitude: req.Longitude,
+		return session.ID, nil
 	})
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	// Create driver session
-	session, err := sessionRepo.Create(ctx, req.DriverID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	// Commit transaction
-	err = tx.Commit(ctx)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	return session.ID, nil
 }
 
 // Offline transitions a driver to offline status and ends their session
@@ -75,57 +60,44 @@ func (s *DriverService) Offline(ctx context.Context, driverID uuid.UUID) (*domai
 		return nil, err
 	}
 
-	// Begin transaction
-	tx, err := s.txRepo.BeginTx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
+	// Use shared transaction utility
+	return shared_repo.ExecuteInTransactionWithResult(ctx, s.txRepo, func(tx repository.DriverTransaction) (*domain.OfflineResponse, error) {
+		driverRepo := tx.DriverRepository()
+		sessionRepo := tx.DriverSessionRepository()
+
+		// Get current session
+		session, err := sessionRepo.GetCurrent(ctx, driverID)
 		if err != nil {
-			tx.Rollback(ctx)
+			return nil, err
 		}
-	}()
 
-	driverRepo := tx.DriverRepository()
-	sessionRepo := tx.DriverSessionRepository()
+		// Calculate duration
+		endedAt := time.Now()
+		durationHours := endedAt.Sub(session.StartedAt).Hours()
 
-	// Get current session
-	session, err := sessionRepo.GetCurrent(ctx, driverID)
-	if err != nil {
-		return nil, err
-	}
+		// End session
+		endedSession, err := sessionRepo.End(ctx, session.ID, session.TotalRides, session.TotalEarnings)
+		if err != nil {
+			return nil, err
+		}
 
-	// Calculate duration
-	endedAt := time.Now()
-	durationHours := endedAt.Sub(session.StartedAt).Hours()
+		// Update driver status to offline
+		if err := driverRepo.UpdateStatus(ctx, driverID, core.DriverStatusOffline); err != nil {
+			return nil, err
+		}
 
-	// End session
-	endedSession, err := sessionRepo.End(ctx, session.ID, session.TotalRides, session.TotalEarnings)
-	if err != nil {
-		return nil, err
-	}
-
-	// Update driver status to offline
-	if err := driverRepo.UpdateStatus(ctx, driverID, core.DriverStatusOffline); err != nil {
-		return nil, err
-	}
-
-	// Commit transaction
-	if err := tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-
-	// Build response
-	return &domain.OfflineResponse{
-		Status:    core.DriverStatusOffline.String(),
-		SessionID: endedSession.ID,
-		SessionSummary: &domain.SessionSummary{
-			DurationHours:  durationHours,
-			RidesCompleted: endedSession.TotalRides,
-			Earnings:       endedSession.TotalEarnings,
-		},
-		Message: "You are now offline",
-	}, nil
+		// Build response
+		return &domain.OfflineResponse{
+			Status:    core.DriverStatusOffline.String(),
+			SessionID: endedSession.ID,
+			SessionSummary: &domain.SessionSummary{
+				DurationHours:  durationHours,
+				RidesCompleted: endedSession.TotalRides,
+				Earnings:       endedSession.TotalEarnings,
+			},
+			Message: "You are now offline",
+		}, nil
+	})
 }
 
 // Location updates a driver's current location
@@ -134,42 +106,27 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 		return uuid.Nil, err
 	}
 
-	// Begin transaction
-	tx, err := s.txRepo.BeginTx(ctx)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	defer func() {
-		if err != nil {
-			tx.Rollback(ctx)
+	// Use shared transaction utility
+	return shared_repo.ExecuteInTransactionWithResult(ctx, s.txRepo, func(tx repository.DriverTransaction) (uuid.UUID, error) {
+		locationRepo := tx.DriverLocationRepository()
+
+		// Move current location to history
+		if err := locationRepo.MoveToHistory(ctx, args.DriverID); err != nil {
+			return uuid.Nil, err
 		}
-	}()
 
-	locationRepo := tx.DriverLocationRepository()
+		// Create new location
+		location, err := locationRepo.Create(ctx, repository.CreateLocationParams{
+			DriverID:  args.DriverID,
+			Latitude:  args.Latitude,
+			Longitude: args.Longitude,
+		})
+		if err != nil {
+			return uuid.Nil, err
+		}
 
-	// Move current location to history
-	err = locationRepo.MoveToHistory(ctx, args.DriverID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	// Create new location
-	location, err := locationRepo.Create(ctx, repository.CreateLocationParams{
-		DriverID:  args.DriverID,
-		Latitude:  args.Latitude,
-		Longitude: args.Longitude,
+		return location.ID, nil
 	})
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	// Commit transaction
-	err = tx.Commit(ctx)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	return location.ID, nil
 }
 
 // StartRide handles driver starting a ride
@@ -184,7 +141,7 @@ func (s *DriverService) StartRide(ctx context.Context, req domain.StartRideReque
 	}
 
 	// Use legacy transaction for now since we need to update both driver and ride
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -196,7 +153,7 @@ func (s *DriverService) StartRide(ctx context.Context, req domain.StartRideReque
 		}
 	}()
 
-	qtx := s.queries.WithTx(tx)
+	qtx := s.Queries.WithTx(tx)
 
 	// Update driver status to busy
 	err = qtx.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
@@ -233,7 +190,7 @@ func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideReq
 	}
 
 	// Use legacy transaction for now since we need to update both driver and ride
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -245,7 +202,7 @@ func (s *DriverService) Complete(ctx context.Context, req domain.CompleteRideReq
 		}
 	}()
 
-	qtx := s.queries.WithTx(tx)
+	qtx := s.Queries.WithTx(tx)
 
 	// Get ride record to calculate fare
 	rideRecord, err := qtx.GetRideByID(ctx, req.RideID)

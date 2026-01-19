@@ -8,6 +8,7 @@ import (
 	"ride-hail/internal/services/driver/repository"
 	"ride-hail/internal/services/driver/specification"
 	"ride-hail/internal/shared/core"
+	"ride-hail/internal/shared/service"
 	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
@@ -19,30 +20,25 @@ const driverEarningsRate = 0.8
 
 // DriverService handles core driver business logic and orchestration
 type DriverService struct {
-	// Legacy - to be removed
-	db      *pgxpool.Pool
-	queries *sqlc.Queries
+	*service.BaseService
 
-	// New repository-based architecture
+	// Repository-based architecture
 	txRepo       repository.TransactionalDriverRepository
 	driverRepo   repository.DriverRepository
 	sessionRepo  repository.DriverSessionRepository
 	locationRepo repository.DriverLocationRepository
 
-	publisher *mq.Publisher
-	spec      *specification.DriverSpecification
+	spec *specification.DriverSpecification
 }
 
 // NewDriverService creates a new driver service instance
 func NewDriverService(db *pgxpool.Pool, queries *sqlc.Queries, publisher *mq.Publisher) *DriverService {
 	return &DriverService{
-		db:           db,
-		queries:      queries,
+		BaseService:  service.NewBaseService(db, queries, publisher),
 		txRepo:       repository.NewTransactionalDriverRepository(db),
 		driverRepo:   repository.NewDriverRepository(queries),
 		sessionRepo:  repository.NewDriverSessionRepository(queries),
 		locationRepo: repository.NewDriverLocationRepository(queries),
-		publisher:    publisher,
 		spec:         specification.NewDriverSpecification(queries),
 	}
 }

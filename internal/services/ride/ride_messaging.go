@@ -37,7 +37,7 @@ type rideRequestLocation struct {
 
 // publishRideRequest publishes a ride request event to RabbitMQ
 func (s *RideService) publishRideRequest(ctx context.Context, ride *repository.Ride, req CreateRideRequest, fare float64, durationMin int) {
-	if s.publisher == nil {
+	if s.Publisher == nil {
 		return
 	}
 
@@ -68,7 +68,7 @@ func (s *RideService) publishRideRequest(ctx context.Context, ride *repository.R
 		return
 	}
 
-	if pubErr := s.publisher.Publish(ctx, mq.PublishArgs{
+	if pubErr := s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
 		RouteKey: fmt.Sprintf("ride.request.%s", req.VehicleType),
 		Message: amqp091.Publishing{
@@ -82,7 +82,7 @@ func (s *RideService) publishRideRequest(ctx context.Context, ride *repository.R
 
 // publishRideCancelled publishes a ride cancellation event to RabbitMQ
 func (s *RideService) publishRideCancelled(ctx context.Context, rideID uuid.UUID, rideNumber string, passengerID uuid.UUID, reason string, previousStatus string) {
-	if s.publisher == nil {
+	if s.Publisher == nil {
 		return
 	}
 
@@ -102,7 +102,7 @@ func (s *RideService) publishRideCancelled(ctx context.Context, rideID uuid.UUID
 		return
 	}
 
-	if pubErr := s.publisher.Publish(ctx, mq.PublishArgs{
+	if pubErr := s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
 		RouteKey: "ride.status.CANCELLED",
 		Message: amqp091.Publishing{
@@ -116,7 +116,7 @@ func (s *RideService) publishRideCancelled(ctx context.Context, rideID uuid.UUID
 
 // publishTimeoutCancellation publishes cancellation due to timeout
 func (s *RideService) publishTimeoutCancellation(ctx context.Context, ride *repository.Ride, reason string) {
-	if s.publisher == nil {
+	if s.Publisher == nil {
 		return
 	}
 
@@ -129,7 +129,7 @@ func (s *RideService) publishTimeoutCancellation(ctx context.Context, ride *repo
 		"cancelled_at": time.Now().UTC(),
 	}
 
-	if pubErr := s.publisher.PublishRideStatus(ctx, "CANCELLED", cancelledMsg); pubErr != nil {
+	if pubErr := s.Publisher.PublishRideStatus(ctx, "CANCELLED", cancelledMsg); pubErr != nil {
 		fmt.Printf("Warning: failed to publish ride cancelled event after timeout: %v\n", pubErr)
 	}
 }

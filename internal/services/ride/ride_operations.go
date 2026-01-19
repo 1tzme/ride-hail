@@ -9,6 +9,7 @@ import (
 
 	"ride-hail/internal/services/ride/repository"
 	"ride-hail/internal/shared/core"
+	shared_repo "ride-hail/internal/shared/repository"
 	"ride-hail/pkg/geo"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/uuid"
@@ -18,85 +19,75 @@ import (
 func (s *RideService) CreateRide(ctx context.Context, req CreateRideRequest) (CreateRideResponse, error) {
 	distanceKm := geo.Distance(req.PickupLat, req.PickupLng, req.DestLat, req.DestLng)
 	durationMin := int(distanceKm * 3)
-
 	fare := s.calculateFare(req.VehicleType, distanceKm, durationMin)
 
-	// Begin transaction using repository
-	tx, err := s.txRepo.BeginTx(ctx)
-	if err != nil {
-		return CreateRideResponse{}, err
-	}
-	defer func() {
+	// Use shared transaction utility
+	ride, err := shared_repo.ExecuteInTransactionWithResult(ctx, s.txRepo, func(tx repository.Transaction) (*repository.Ride, error) {
+		rideRepo := tx.RideRepository()
+		coordRepo := tx.CoordinateRepository()
+		eventRepo := tx.RideEventRepository()
+
+		// Increment counter
+		counter, err := rideRepo.IncrementRideCounter(ctx, time.Now().UTC())
 		if err != nil {
-			tx.Rollback(ctx)
+			return nil, fmt.Errorf("failed to increment counter: %w", err)
 		}
-	}()
 
-	// Get transaction-aware repositories
-	rideRepo := tx.RideRepository()
-	coordRepo := tx.CoordinateRepository()
-	eventRepo := tx.RideEventRepository()
+		ride_number := s.generateRideNumber(time.Now().UTC(), int(counter))
 
-	// Increment counter
-	counter, err := rideRepo.IncrementRideCounter(ctx, time.Now().UTC())
-	if err != nil {
-		return CreateRideResponse{}, fmt.Errorf("failed to increment counter: %w", err)
-	}
+		// Create pickup coordinate
+		pickup, err := coordRepo.Create(ctx, repository.CreateCoordinateParams{
+			EntityID:   req.PassengerID,
+			EntityType: strings.ToLower(core.UserRolePassenger.String()),
+			Address:    req.PickupAddress,
+			Latitude:   req.PickupLat,
+			Longitude:  req.PickupLng,
+		})
+		if err != nil {
+			return nil, err
+		}
 
-	ride_number := s.generateRideNumber(time.Now().UTC(), int(counter))
+		// Create destination coordinate
+		destination, err := coordRepo.Create(ctx, repository.CreateCoordinateParams{
+			EntityID:   req.PassengerID,
+			EntityType: strings.ToLower(core.UserRolePassenger.String()),
+			Address:    req.DestAddress,
+			Latitude:   req.DestLat,
+			Longitude:  req.DestLng,
+		})
+		if err != nil {
+			return nil, err
+		}
 
-	// Create pickup coordinate
-	pickup, err := coordRepo.Create(ctx, repository.CreateCoordinateParams{
-		EntityID:   req.PassengerID,
-		EntityType: strings.ToLower(core.UserRolePassenger.String()),
-		Address:    req.PickupAddress,
-		Latitude:   req.PickupLat,
-		Longitude:  req.PickupLng,
+		// Create ride
+		ride, err := rideRepo.Create(ctx, repository.CreateRideParams{
+			RideNumber:               ride_number,
+			PassengerID:              req.PassengerID,
+			VehicleType:              req.VehicleType,
+			EstimatedFare:            fare,
+			PickupCoordinateID:       pickup.ID,
+			DestinationCoordinateID:  destination.ID,
+			EstimatedDistanceKm:      distanceKm,
+			EstimatedDurationMinutes: durationMin,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		// Create ride event
+		eventData := []byte(`{"status":"REQUESTED"}`)
+		err = eventRepo.Create(ctx, repository.CreateRideEventParams{
+			RideID:    ride.ID,
+			EventType: core.RideEventRequested.String(),
+			EventData: eventData,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		return ride, nil
 	})
-	if err != nil {
-		return CreateRideResponse{}, err
-	}
 
-	// Create destination coordinate
-	destination, err := coordRepo.Create(ctx, repository.CreateCoordinateParams{
-		EntityID:   req.PassengerID,
-		EntityType: strings.ToLower(core.UserRolePassenger.String()),
-		Address:    req.DestAddress,
-		Latitude:   req.DestLat,
-		Longitude:  req.DestLng,
-	})
-	if err != nil {
-		return CreateRideResponse{}, err
-	}
-
-	// Create ride
-	ride, err := rideRepo.Create(ctx, repository.CreateRideParams{
-		RideNumber:               ride_number,
-		PassengerID:              req.PassengerID,
-		VehicleType:              req.VehicleType,
-		EstimatedFare:            fare,
-		PickupCoordinateID:       pickup.ID,
-		DestinationCoordinateID:  destination.ID,
-		EstimatedDistanceKm:      distanceKm,
-		EstimatedDurationMinutes: durationMin,
-	})
-	if err != nil {
-		return CreateRideResponse{}, err
-	}
-
-	// Create ride event
-	eventData := []byte(`{"status":"REQUESTED"}`)
-	err = eventRepo.Create(ctx, repository.CreateRideEventParams{
-		RideID:    ride.ID,
-		EventType: core.RideEventRequested.String(),
-		EventData: eventData,
-	})
-	if err != nil {
-		return CreateRideResponse{}, err
-	}
-
-	// Commit transaction
-	err = tx.Commit(ctx)
 	if err != nil {
 		return CreateRideResponse{}, err
 	}
@@ -140,52 +131,44 @@ func (s *RideService) CancelRide(ctx context.Context, rideID uuid.UUID, passenge
 		}
 	}
 
-	// Begin transaction
-	tx, err := s.txRepo.BeginTx(ctx)
-	if err != nil {
-		return CancelRideResponse{}, err
-	}
-	defer func() {
+	// Use shared transaction utility
+	cancelledRide, err := shared_repo.ExecuteInTransactionWithResult(ctx, s.txRepo, func(tx repository.Transaction) (*repository.Ride, error) {
+		rideRepo := tx.RideRepository()
+		eventRepo := tx.RideEventRepository()
+
+		// Update ride status to CANCELLED using repository
+		cancelledRide, err := rideRepo.Cancel(ctx, rideID, reason)
 		if err != nil {
-			tx.Rollback(ctx)
+			return nil, fmt.Errorf("failed to cancel ride: %w", err)
 		}
-	}()
 
-	rideRepo := tx.RideRepository()
-	eventRepo := tx.RideEventRepository()
-
-	// Update ride status to CANCELLED using repository
-	cancelledRide, err := rideRepo.Cancel(ctx, rideID, reason)
-	if err != nil {
-		return CancelRideResponse{}, fmt.Errorf("failed to cancel ride: %w", err)
-	}
-
-	// Record cancellation event
-	eventData := []byte(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason))
-	err = eventRepo.Create(ctx, repository.CreateRideEventParams{
-		RideID:    rideID,
-		EventType: core.RideEventCancelled.String(),
-		EventData: eventData,
-	})
-	if err != nil {
-		return CancelRideResponse{}, fmt.Errorf("failed to create ride event: %w", err)
-	}
-
-	// If ride had a driver, return driver to AVAILABLE status
-	if ride.DriverID != nil && !ride.DriverID.IsZero() {
-		// Use legacy queries for driver status update - will be refactored later
-		err = s.queries.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
-			Status: core.DriverStatusAvailable.String(),
-			ID:     *ride.DriverID,
+		// Record cancellation event
+		eventData := []byte(fmt.Sprintf(`{"status":"CANCELLED","reason":"%s"}`, reason))
+		err = eventRepo.Create(ctx, repository.CreateRideEventParams{
+			RideID:    rideID,
+			EventType: core.RideEventCancelled.String(),
+			EventData: eventData,
 		})
 		if err != nil {
-			// Log warning but don't fail the cancellation
-			log.Printf("Warning: failed to update driver status after cancellation: %v", err)
+			return nil, fmt.Errorf("failed to create ride event: %w", err)
 		}
-	}
 
-	// Commit transaction
-	err = tx.Commit(ctx)
+		// If ride had a driver, return driver to AVAILABLE status
+		if ride.DriverID != nil && !ride.DriverID.IsZero() {
+			// Use legacy queries for driver status update - will be refactored later
+			err = s.Queries.UpdateDriverStatus(ctx, sqlc.UpdateDriverStatusParams{
+				Status: core.DriverStatusAvailable.String(),
+				ID:     *ride.DriverID,
+			})
+			if err != nil {
+				// Log warning but don't fail the cancellation
+				log.Printf("Warning: failed to update driver status after cancellation: %v", err)
+			}
+		}
+
+		return cancelledRide, nil
+	})
+
 	if err != nil {
 		return CancelRideResponse{}, err
 	}

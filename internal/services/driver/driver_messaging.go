@@ -30,7 +30,7 @@ func (s *DriverService) publishRideStartedEvent(ctx context.Context, rideID, dri
 	}
 	slog.Debug("Publishing ride started event", slog.Any("event", rideStartedEvent))
 
-	err := s.publisher.Publish(ctx, mq.PublishArgs{
+	err := s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
 		RouteKey: fmt.Sprintf("ride.status.%s", core.RideStatusInProgress.String()),
 		Message: amqp.Publishing{
@@ -57,7 +57,7 @@ func (s *DriverService) publishDriverStatusChangeEvent(ctx context.Context, ride
 	}
 	slog.Debug("Publishing driver status change event", slog.Any("event", driverStatusEvent))
 	
-	return s.publisher.Publish(ctx, mq.PublishArgs{
+	return s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
 		RouteKey: fmt.Sprintf("driver.status.%s", driverID.String()),
 		Message: amqp.Publishing{
@@ -77,7 +77,7 @@ func (s *DriverService) publishRideCompletedEvent(ctx context.Context, rideID, d
 		Timestamp: now,
 	}
 	
-	return s.publisher.Publish(ctx, mq.PublishArgs{
+	return s.Publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "ride_topic",
 		RouteKey: fmt.Sprintf("ride.status.%s", core.RideStatusCompleted.String()),
 		Message: amqp.Publishing{
