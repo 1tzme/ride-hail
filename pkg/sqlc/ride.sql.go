@@ -9,9 +9,8 @@ import (
 	"context"
 	"time"
 
-	"ride-hail/pkg/uuid"
-
 	"github.com/jackc/pgx/v5/pgtype"
+	"ride-hail/pkg/uuid"
 )
 
 const cancelRide = `-- name: CancelRide :one
@@ -171,8 +170,8 @@ type CreateRideParams struct {
 	PassengerID              uuid.UUID
 	VehicleType              *string
 	EstimatedFare            pgtype.Numeric
-	PickupCoordinateID       uuid.UUID
-	DestinationCoordinateID  uuid.UUID
+	PickupCoordinateID       *uuid.UUID
+	DestinationCoordinateID  *uuid.UUID
 	EstimatedDistanceKm      pgtype.Numeric
 	EstimatedDurationMinutes pgtype.Int4
 }

@@ -17,6 +17,7 @@ type CreateRideRequest struct {
 	DestLng       float64          `json:"destination_longitude"`
 	DestAddress   string           `json:"destination_address"`
 	VehicleType   core.VehicleType `json:"ride_type"`
+	MaxDistanceKm float64          `json:"max_km,omitempty"`
 }
 
 func (r *CreateRideRequest) Validate() error {

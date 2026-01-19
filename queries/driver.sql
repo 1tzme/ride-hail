@@ -107,6 +107,7 @@ LIMIT 1;
 -- name: CreateLocationHistory :exec
 INSERT INTO
     location_history (
+        coordinate_id,
         driver_id,
         latitude,
         longitude,
@@ -123,6 +124,7 @@ VALUES (
         $4,
         $5,
         $6,
+        $7,
         NULLIF(
             @RideID::uuid,
             '00000000-0000-0000-0000-000000000000'::uuid

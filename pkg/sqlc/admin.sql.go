@@ -9,9 +9,8 @@ import (
 	"context"
 	"time"
 
-	"ride-hail/pkg/uuid"
-
 	"github.com/jackc/pgx/v5/pgtype"
+	"ride-hail/pkg/uuid"
 )
 
 const getActiveRidesCount = `-- name: GetActiveRidesCount :one

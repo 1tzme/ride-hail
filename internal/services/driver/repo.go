@@ -65,9 +65,11 @@ func moveLocationToHistory(ctx context.Context, qtx sqlc.Querier, args domain.Lo
 	if args.RideID != nil {
 		rideId = *args.RideID
 	}
+	coordinateId := currLocation.ID
 
 	err = qtx.CreateLocationHistory(ctx, sqlc.CreateLocationHistoryParams{
-		DriverID:       args.DriverID,
+		CoordinateID:   &coordinateId,
+		DriverID:       &args.DriverID,
 		Latitude:       currLocation.Latitude,
 		Longitude:      currLocation.Longitude,
 		AccuracyMeters: sqlc.NumericFromFloat(args.AccuracyMeters),

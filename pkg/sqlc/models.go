@@ -52,7 +52,7 @@ type Ride struct {
 	UpdatedAt                time.Time
 	RideNumber               string
 	PassengerID              uuid.UUID
-	DriverID                 uuid.UUID
+	DriverID                 *uuid.UUID
 	VehicleType              *string
 	Status                   *string
 	EstimatedDistanceKm      pgtype.Numeric
@@ -67,8 +67,8 @@ type Ride struct {
 	CancellationReason       *string
 	EstimatedFare            pgtype.Numeric
 	FinalFare                pgtype.Numeric
-	PickupCoordinateID       uuid.UUID
-	DestinationCoordinateID  uuid.UUID
+	PickupCoordinateID       *uuid.UUID
+	DestinationCoordinateID  *uuid.UUID
 }
 
 type RideCounter struct {

@@ -60,7 +60,7 @@ func (s *DriverSpecification) Offline(ctx context.Context, driverID uuid.UUID) e
 	}
 
 	// Check if driver has an active ride
-	_, err = s.queries.GetActiveRideByDriver(ctx, driverID)
+	_, err = s.queries.GetActiveRideByDriver(ctx, &driverID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// No active ride, continue to check driver status
 	} else if err != nil {

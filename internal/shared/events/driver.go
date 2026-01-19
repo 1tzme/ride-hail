@@ -52,3 +52,7 @@ func (e DriverCancelledEvent) Name() string {
 func (e DriverCancelledEvent) Payload() []byte {
 	return marshalPayload(e)
 }
+//not event just a helper 
+type RideId struct {
+	RideID uuid.UUID `json:"ride_id"`
+}

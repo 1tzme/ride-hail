@@ -24,7 +24,7 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	EndDriverSession(ctx context.Context, arg EndDriverSessionParams) (DriverSession, error)
 	FindNearbyDrivers(ctx context.Context, arg FindNearbyDriversParams) ([]FindNearbyDriversRow, error)
-	GetActiveRideByDriver(ctx context.Context, driverID uuid.UUID) (Ride, error)
+	GetActiveRideByDriver(ctx context.Context, driverID *uuid.UUID) (Ride, error)
 	// Admin Service Queries
 	GetActiveRidesCount(ctx context.Context) (int64, error)
 	GetActiveRidesPaginated(ctx context.Context, arg GetActiveRidesPaginatedParams) ([]GetActiveRidesPaginatedRow, error)
@@ -49,7 +49,8 @@ type Querier interface {
 	UpdateDriverStats(ctx context.Context, arg UpdateDriverStatsParams) error
 	UpdateDriverStatus(ctx context.Context, arg UpdateDriverStatusParams) error
 	UpdateRideCompleted(ctx context.Context, arg UpdateRideCompletedParams) error
-	UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) (int64, error)
+	UpdateRideDriver(ctx context.Context, arg UpdateRideDriverParams) error
+	UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) error
 	UpdateRideStarted(ctx context.Context, id uuid.UUID) error
 	UpdateRideStatus(ctx context.Context, arg UpdateRideStatusParams) error
 	UpdateSessionStats(ctx context.Context, arg UpdateSessionStatsParams) error

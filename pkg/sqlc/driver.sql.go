@@ -165,6 +165,7 @@ func (q *Queries) CreateDriverSession(ctx context.Context, driverID uuid.UUID) (
 const createLocationHistory = `-- name: CreateLocationHistory :exec
 INSERT INTO
     location_history (
+        coordinate_id,
         driver_id,
         latitude,
         longitude,
@@ -181,8 +182,9 @@ VALUES (
         $4,
         $5,
         $6,
+        $7,
         NULLIF(
-            $7::uuid,
+            $8::uuid,
             '00000000-0000-0000-0000-000000000000'::uuid
         ),
         NOW()
@@ -190,7 +192,8 @@ VALUES (
 `
 
 type CreateLocationHistoryParams struct {
-	DriverID       uuid.UUID
+	CoordinateID   *uuid.UUID
+	DriverID       *uuid.UUID
 	Latitude       pgtype.Numeric
 	Longitude      pgtype.Numeric
 	AccuracyMeters pgtype.Numeric
@@ -201,6 +204,7 @@ type CreateLocationHistoryParams struct {
 
 func (q *Queries) CreateLocationHistory(ctx context.Context, arg CreateLocationHistoryParams) error {
 	_, err := q.db.Exec(ctx, createLocationHistory,
+		arg.CoordinateID,
 		arg.DriverID,
 		arg.Latitude,
 		arg.Longitude,
@@ -270,7 +274,7 @@ WHERE
     AND ST_DWithin (
         ST_MakePoint (c.longitude, c.latitude)::geography,
         ST_MakePoint ($1, $2)::geography,
-        $5    )
+        $5   )
 ORDER BY distance_km, d.rating DESC
 LIMIT $4
 `
@@ -368,7 +372,7 @@ ORDER BY started_at DESC NULLS LAST, matched_at DESC NULLS LAST
 LIMIT 1
 `
 
-func (q *Queries) GetActiveRideByDriver(ctx context.Context, driverID uuid.UUID) (Ride, error) {
+func (q *Queries) GetActiveRideByDriver(ctx context.Context, driverID *uuid.UUID) (Ride, error) {
 	row := q.db.QueryRow(ctx, getActiveRideByDriver, driverID)
 	var i Ride
 	err := row.Scan(
@@ -575,22 +579,16 @@ SET
     updated_at = NOW()
 WHERE
     id = $2
-    AND driver_id IS NULL
-    AND status IN ('REQUESTED', 'MATCHED')
-    AND (cancelled_at IS NULL OR cancelled_at > NOW())
 `
 
 type UpdateRideMatchedParams struct {
-	DriverID uuid.UUID
+	DriverID *uuid.UUID
 	ID       uuid.UUID
 }
 
-func (q *Queries) UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) (rowsAffected int64, err error) {
-	result, err := q.db.Exec(ctx, updateRideMatched, arg.DriverID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) UpdateRideMatched(ctx context.Context, arg UpdateRideMatchedParams) error {
+	_, err := q.db.Exec(ctx, updateRideMatched, arg.DriverID, arg.ID)
+	return err
 }
 
 const updateRideStarted = `-- name: UpdateRideStarted :exec

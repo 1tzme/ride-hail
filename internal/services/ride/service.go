@@ -103,8 +103,8 @@ func (s *RideService) CreateRide(ctx context.Context, req models.CreateRideReque
 		PassengerID:              req.PassengerID,
 		VehicleType:              &vehicleType,
 		EstimatedFare:            sqlc.NumericFromFloat(estimatedFare),
-		PickupCoordinateID:       pickup,
-		DestinationCoordinateID:  destination,
+		PickupCoordinateID:       &pickup,
+		DestinationCoordinateID:  &destination,
 		EstimatedDistanceKm:      sqlc.NumericFromFloat(distanceKm),
 		EstimatedDurationMinutes: sqlc.Int4FromInt32(int32(durationMin)),
 	})
@@ -119,6 +119,10 @@ func (s *RideService) CreateRide(ctx context.Context, req models.CreateRideReque
 	})
 	if err != nil {
 		return models.CreateRideResponse{}, err
+	}
+	mxDist := req.MaxDistanceKm
+	if mxDist == 0 {
+		mxDist = 10
 	}
 
 	rideRequestEvent := events.RideRequestedEvent{
@@ -137,7 +141,7 @@ func (s *RideService) CreateRide(ctx context.Context, req models.CreateRideReque
 		},
 		VehicleType:    req.VehicleType,
 		EstimatedFare:  estimatedFare,
-		MaxDistanceKm:  10,
+		MaxDistanceKm:  mxDist,
 		TimeoutSeconds: 120,
 		Timestamp:      time.Now().UTC(),
 	}

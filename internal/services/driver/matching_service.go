@@ -75,55 +75,14 @@ func (s *MatchingService) Start(ctx context.Context) error {
 }
 
 func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
-	ch, err := s.consumer.Channel()
-	if err != nil {
-		return err
-	}
-	defer ch.Close()
-
-	if err := ch.Qos(10, 0, false); err != nil {
-		return err
-	}
-
-	msgs, err := ch.Consume("ride_requests", "", false, false, false, false, nil)
-	if err != nil {
-		return err
-	}
-
-	workers := make(chan amqp091.Delivery, 100)
-
-	var wg sync.WaitGroup
-
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for msg := range workers {
-				if err := s.handleRideRequest(ctx, msg); err != nil {
-					slog.Error("failed to handle ride request", slog.String("error", err.Error()), slog.String("ride_id", string(msg.Body)))
-					_ = msg.Nack(false, true)
-					continue
-				}
-				_ = msg.Ack(false)
-			}
-		}()
-	}
-
-	for {
-		select {
-		case <-ctx.Done():
-			close(workers)
-			wg.Wait()
-			return ctx.Err()
-		case msg, ok := <-msgs:
-			if !ok {
-				close(workers)
-				wg.Wait()
-				return nil
-			}
-			workers <- msg
-		}
-	}
+	return mq.Listen(
+		ctx,
+		s.consumer,
+		"ride_requests",
+		15,
+		20,
+		s.handleRideRequest,
+	)
 }
 
 func (s *MatchingService) listenWs(ctx context.Context) error {
@@ -151,6 +110,8 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		return err
 	}
 	nearbyDrivers, err := findNearbyDrivers(ctx, s.queries, rideRequestEvent)
+	slog.Debug("found nearby drivers", slog.Int("count", len(nearbyDrivers)))
+
 	if err != nil {
 		return err
 	}
@@ -257,14 +218,10 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 
 	qtx := s.queries.WithTx(tx)
 
-	rowsAffected, err := qtx.UpdateRideMatched(ctx, sqlc.UpdateRideMatchedParams{DriverID: driverUUID, ID: rideUUID})
+	err = qtx.UpdateRideMatched(ctx, sqlc.UpdateRideMatchedParams{DriverID: &driverUUID, ID: rideUUID})
 
 	if err != nil {
 		return err
-	}
-
-	if rowsAffected == 0 {
-		return fmt.Errorf("ride %s is no longer available (already matched or cancelled)", rideID)
 	}
 
 	if err = UpdateDriverStatus(ctx, qtx, driverUUID, core.DriverStatusEnRoute); err != nil {
@@ -296,7 +253,7 @@ func (s *MatchingService) Accept(ctx context.Context, driverID, rideID string) e
 
 	return s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
-		RouteKey: fmt.Sprintf("driver.status.%s", driverID),
+		RouteKey: "driver.status.accepted",
 		Message: amqp091.Publishing{
 			ContentType: "application/json",
 			Body:        resp.Payload(),
@@ -310,7 +267,7 @@ func (s *MatchingService) Reject(ctx context.Context, driverID, rideID string) e
 		return err
 	}
 	rideUUID, err := uuid.FromString(rideID)
-	if	err != nil {
+	if err != nil {
 		return err
 	}
 
@@ -327,7 +284,7 @@ func (s *MatchingService) Reject(ctx context.Context, driverID, rideID string) e
 
 	return s.publisher.Publish(ctx, mq.PublishArgs{
 		Exchange: "driver_topic",
-		RouteKey: fmt.Sprintf("driver.response.%s", rideID),
+		RouteKey: "driver.response.reject",
 		Message: amqp091.Publishing{
 			ContentType: "application/json",
 			Body:        body,
