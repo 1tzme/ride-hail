@@ -18,8 +18,8 @@ type DriverApi struct {
 	server           *http.Server
 }
 
-func NewDriverApi(authService *auth.AuthService, driverService *driver.DriverService, port string) *DriverApi {
-	wsManager := ws.NewManager()
+func NewDriverApi(ctx context.Context, authService *auth.AuthService, driverService *driver.DriverService, port string) *DriverApi {
+	wsManager := ws.NewManager(ctx)
 	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRoleDriver)
 	handler := newHandler(driverService, authService, wsManager)
 

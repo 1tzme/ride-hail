@@ -16,6 +16,8 @@ import (
 
 // RideRun initializes and runs the Ride service.
 func RideRun(ctx context.Context, config config.Config) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	infra, err := deps.NewInfraDeps(
 		deps.WithPublisherConnection(ctx, config),
 		deps.WithPostgres(ctx, config),
@@ -33,14 +35,11 @@ func RideRun(ctx context.Context, config config.Config) error {
 	}
 
 	api, err := deps.NewApiDeps(
-		deps.WithRideApi(app, config),
+		deps.WithRideApi(ctx,app, config),
 	)
 	if err != nil {
 		return err
 	}
-
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 
 	g, gCtx := group.WithContext(ctx)
 
@@ -109,11 +108,10 @@ func RideRun(ctx context.Context, config config.Config) error {
 			return err
 		}
 
-
 		return nil
 	})
 
-	g.Go(func()error{
+	g.Go(func() error {
 		app.RideService.StartTicker(gCtx)
 		return nil
 	})

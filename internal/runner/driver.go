@@ -17,6 +17,8 @@ import (
 )
 
 func DriverRun(ctx context.Context, config config.Config) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	infra, err := deps.NewInfraDeps(
 		deps.WithPublisherConnection(ctx, config),
 		deps.WithPostgres(ctx, config),
@@ -34,15 +36,13 @@ func DriverRun(ctx context.Context, config config.Config) error {
 	}
 
 	api, err := deps.NewApiDeps(
-		deps.WithDriverApi(app, config),
+		deps.WithDriverApi(ctx,app, config),
 	)
 	slog.Info("DriverRun: API dependencies initialized on port ", slog.Int("port", config.Ports.DriverLocationService))
 	if err != nil {
 		return err
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 
 	g, gCtx := group.WithContext(ctx)
 

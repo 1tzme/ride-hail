@@ -1,6 +1,7 @@
 package deps
 
 import (
+	"context"
 	"fmt"
 
 	"ride-hail/internal/services/admin"
@@ -29,22 +30,22 @@ func NewApiDeps(opts ...apiOption) (*ApiDeps, error) {
 	return deps, nil
 }
 
-func WithRideApi(app *AppDeps, config config.Config) apiOption {
+func WithRideApi(ctx context.Context, app *AppDeps, config config.Config) apiOption {
 	return func(deps *ApiDeps) error {
 		if app.RideService == nil || app.AuthService == nil {
 			return fmt.Errorf("missing dependencies for RideApi")
 		}
-		deps.RideApi = *ride_api.NewRideApi(app.AuthService, app.RideService, config.Ports.Ride())
+		deps.RideApi = *ride_api.NewRideApi(ctx, app.AuthService, app.RideService, config.Ports.Ride())
 		return nil
 	}
 }
 
-func WithDriverApi(app *AppDeps, config config.Config) apiOption {
+func WithDriverApi(ctx context.Context, app *AppDeps, config config.Config) apiOption {
 	return func(deps *ApiDeps) error {
 		if app.DriverService == nil || app.AuthService == nil {
 			return fmt.Errorf("missing dependencies for DriverApi")
 		}
-		deps.DriverApi = *driver.NewDriverApi(app.AuthService, app.DriverService, config.Ports.DriverLocation())
+		deps.DriverApi = *driver.NewDriverApi(ctx, app.AuthService, app.DriverService, config.Ports.DriverLocation())
 		return nil
 	}
 }

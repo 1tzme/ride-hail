@@ -75,6 +75,7 @@ func (s *MatchingService) Start(ctx context.Context) error {
 }
 
 func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
+	slog.Info("Starting to listen for ride requests")
 	return mq.Listen(
 		ctx,
 		s.consumer,
@@ -105,12 +106,13 @@ func (s *MatchingService) listenWs(ctx context.Context) error {
 }
 
 func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Delivery) error {
+	slog.Debug("found nearby drivers")
 	var rideRequestEvent events.RideRequestedEvent
 	if err := json.Unmarshal(msg.Body, &rideRequestEvent); err != nil {
+		slog.Error("failed to unmarshal ride request event", slog.String("error", err.Error()))
 		return err
 	}
 	nearbyDrivers, err := findNearbyDrivers(ctx, s.queries, rideRequestEvent)
-	slog.Debug("found nearby drivers", slog.Int("count", len(nearbyDrivers)))
 
 	if err != nil {
 		return err
@@ -148,6 +150,7 @@ func (s *MatchingService) handleWsRequest(ctx context.Context, msg ws.ReadFromWs
 	}
 
 	switch envelope.Type {
+
 	case "ride_response":
 		var resp domain.DriverResponse
 		if err := json.Unmarshal(msg.Payload, &resp); err != nil {

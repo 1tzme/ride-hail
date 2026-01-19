@@ -28,8 +28,8 @@ type Manager struct {
 	mu           sync.Mutex
 }
 
-func NewManager() *Manager {
-	ctx, cancel := context.WithCancel(context.Background())
+func NewManager(ctx context.Context) *Manager {
+	ctx, cancel := context.WithCancel(ctx)
 	return &Manager{
 		clients: make(map[uuid.UUID]*Client),
 		wg:      sync.WaitGroup{},
@@ -76,11 +76,16 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 	go func() {
 		defer m.wg.Done()
 		for message := range client.inbound {
-			m.read <- ReadFromWs{
+			select {
+			case <-m.ctx.Done():
+				return
+			case m.read <- ReadFromWs{
 				Payload:    message,
 				ProducerID: client.id,
+			}:
 			}
 		}
+
 	}()
 }
 
@@ -95,19 +100,13 @@ type ReadFromWs struct {
 }
 
 func (m *Manager) StartWrite(ctx context.Context) {
-	m.mu.Lock()
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	m.ctx, m.cancel = context.WithCancel(ctx)
-	m.mu.Unlock()
-
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		for {
 			select {
+			case <-ctx.Done():
+				return
 			case <-m.ctx.Done():
 				return
 			case message, ok := <-m.write:
@@ -147,11 +146,9 @@ func (m *Manager) Shutdown() {
 			m.cancel()
 		}
 
-		m.mu.Lock()
 		for _, client := range m.clients {
 			client.close()
 		}
-		m.mu.Unlock()
 
 		m.wg.Wait()
 
