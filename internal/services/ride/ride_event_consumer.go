@@ -66,8 +66,10 @@ func (s *RideEventConsumer) Start(ctx context.Context) error {
 		s.listenWs(gCtx)
 		return nil
 	})
-
-	return g.Wait()
+	if err := g.Wait(); err !=context.Canceled && err !=nil{
+		return err
+	}
+	return nil
 }
 
 func (s *RideEventConsumer) listenDriverResponses(ctx context.Context) error {

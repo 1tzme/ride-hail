@@ -93,11 +93,17 @@ func DriverRun(ctx context.Context, config config.Config) error {
 
 	g.Go(func() error {
 		<-gCtx.Done()
+		wsManager.Shutdown()
 		ctxWithTimeout, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()
 		err := api.DriverApi.StopServer(ctxWithTimeout)
 		if err != nil {
 			slog.Error("failed to stop Driver API server", slog.String("error", err.Error()))
+			return err
+		}
+		err = infra.CloseInfraDeps()
+		if err != nil {
+			slog.Error("failed to close infra dependencies", slog.String("error", err.Error()))
 			return err
 		}
 

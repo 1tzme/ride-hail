@@ -73,6 +73,11 @@ func AdminRun(ctx context.Context, config config.Config) error {
 			slog.Error("failed to stop Admin API server", slog.String("error", err.Error()))
 			return err
 		}
+		err = infra.CloseInfraDeps()
+		if err != nil {
+			slog.Error("failed to close infra dependencies", slog.String("error", err.Error()))
+			return err
+		}
 
 		return nil
 	})
