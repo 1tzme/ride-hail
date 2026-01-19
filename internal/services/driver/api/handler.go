@@ -85,7 +85,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 
 	claims, err := h.auth.ParseToken(token)
 	if err != nil {
-		http.Error(w, "failed to parse token: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "failed to parse token: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	userID := claims.UserID
@@ -96,7 +96,7 @@ func (h handler) signUp(w http.ResponseWriter, r *http.Request) {
 		VehicleType:   input.VehicleType,
 		VehicleAttrs:  input.VehicleAttrs,
 	}); err != nil {
-		http.Error(w, "failed to create driver record: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "failed to create driver record: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 

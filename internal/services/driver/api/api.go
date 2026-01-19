@@ -19,7 +19,7 @@ type DriverApi struct {
 }
 
 func NewDriverApi(ctx context.Context, authService *auth.AuthService, driverService *driver.DriverService, port string) *DriverApi {
-	wsManager := ws.NewManager(ctx)
+	wsManager := ws.NewManager()
 	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRoleDriver)
 	handler := newHandler(driverService, authService, wsManager)
 
@@ -55,7 +55,6 @@ func (d *DriverApi) Start() error {
 }
 
 func (d *DriverApi) StopServer(ctx context.Context) error {
-
 
 	return d.server.Shutdown(ctx)
 }

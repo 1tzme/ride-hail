@@ -175,7 +175,7 @@ func (s *DriverService) Location(ctx context.Context, args domain.LocationUpdate
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if args.RideID != nil {
+	if args.RideID != nil && !args.RideID.IsZero() {
 		var locationUpdateEvent events.DriverLocationUpdatedEvent
 		var location sharedmodels.Location
 		location.Latitude = args.Latitude

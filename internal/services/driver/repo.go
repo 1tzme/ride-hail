@@ -3,6 +3,7 @@ package driver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"ride-hail/internal/services/driver/domain"
@@ -140,6 +141,7 @@ func endedSession(ctx context.Context, qtx sqlc.Querier, driverID uuid.UUID) (re
 func findNearbyDrivers(ctx context.Context, qtx sqlc.Querier, rideRequestEvent events.RideRequestedEvent) ([]sqlc.FindNearbyDriversRow, error) {
 
 	vehicleType := rideRequestEvent.VehicleType.String()
+	fmt.Println("werqwerwqe",rideRequestEvent.MaxDistanceKm)
 
 	nearbyDrivers, err := qtx.FindNearbyDrivers(ctx, sqlc.FindNearbyDriversParams{
 		StMakepoint:         rideRequestEvent.PickupLocation.Longitude,

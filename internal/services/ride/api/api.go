@@ -19,7 +19,7 @@ type RideApi struct {
 }
 
 func NewRideApi(ctx context.Context,authService *auth.AuthService, ride *ride.RideService, port string) *RideApi {
-	wsManager := ws.NewManager(ctx)
+	wsManager := ws.NewManager()
 
 	authMiddleware := middleware.AuthMiddleware(*authService, core.UserRolePassenger)
 	handler := newHandler(ride, wsManager, authService)

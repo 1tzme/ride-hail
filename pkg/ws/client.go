@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -85,6 +86,7 @@ func (c *Client) readMessages() {
 }
 
 func (c *Client) writeMessages() {
+	fmt.Println("Starting writeMessages for client:", c.id)
 	c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	_ = c.conn.WriteMessage(websocket.TextMessage, []byte("connected"))
 
@@ -114,6 +116,7 @@ func (c *Client) writeMessages() {
 			}
 
 		case event, ok := <-c.outbound:
+
 
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 

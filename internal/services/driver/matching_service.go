@@ -75,15 +75,56 @@ func (s *MatchingService) Start(ctx context.Context) error {
 }
 
 func (s *MatchingService) listenRabbitMQ(ctx context.Context) error {
-	slog.Info("Starting to listen for ride requests")
-	return mq.Listen(
-		ctx,
-		s.consumer,
-		"ride_requests",
-		15,
-		20,
-		s.handleRideRequest,
-	)
+	ch, err := s.consumer.Channel()
+	if err != nil {
+		return err
+	}
+	defer ch.Close()
+
+	if err := ch.Qos(10, 0, false); err != nil {
+		return err
+	}
+
+	msgs, err := ch.Consume("ride_requests", "", false, false, false, false, nil)
+	if err != nil {
+		return err
+	}
+
+	workers := make(chan amqp091.Delivery, 100)
+
+	var wg sync.WaitGroup
+
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for msg := range workers {
+				fmt.Println("Received ride request message")
+				if err := s.handleRideRequest(ctx, msg); err != nil {
+					slog.Error("failed to handle ride request", slog.String("error", err.Error()), slog.String("ride_id", string(msg.Body)))
+					_ = msg.Nack(false, false)
+					continue
+				}
+				_ = msg.Ack(false)
+			}
+		}()
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			close(workers)
+			wg.Wait()
+			return ctx.Err()
+		case msg, ok := <-msgs:
+			if !ok {
+				close(workers)
+				wg.Wait()
+				return nil
+			}
+			workers <- msg
+		}
+	}
 }
 
 func (s *MatchingService) listenWs(ctx context.Context) error {
@@ -106,7 +147,6 @@ func (s *MatchingService) listenWs(ctx context.Context) error {
 }
 
 func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Delivery) error {
-	slog.Debug("found nearby drivers")
 	var rideRequestEvent events.RideRequestedEvent
 	if err := json.Unmarshal(msg.Body, &rideRequestEvent); err != nil {
 		slog.Error("failed to unmarshal ride request event", slog.String("error", err.Error()))
@@ -134,6 +174,7 @@ func (s *MatchingService) handleRideRequest(ctx context.Context, msg amqp091.Del
 		if err != nil {
 			return err
 		}
+		fmt.Println(string(payload))
 
 		s.wsWriteCh <- ws.WriteToWs{
 			Payload:    payload,

@@ -130,11 +130,11 @@ func (h handler) cancel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err.Error() == "cannot cancel completed ride" {
-			http.Error(w, "cannot cancel completed ride", http.StatusBadRequest)
+			http.Error(w, "cannot cancel completed ride", http.StatusConflict)
 			return
 		}
 		if err.Error() == "ride is already cancelled" {
-			http.Error(w, "ride is already cancelled", http.StatusBadRequest)
+			http.Error(w, "ride is already cancelled", http.StatusConflict)
 			return
 		}
 		http.Error(w, "failed to cancel ride: "+err.Error(), http.StatusInternalServerError)

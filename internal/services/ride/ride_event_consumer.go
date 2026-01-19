@@ -11,7 +11,6 @@ import (
 	"ride-hail/internal/auth"
 	"ride-hail/internal/shared/events"
 	"ride-hail/pkg/group"
-	"ride-hail/pkg/mq"
 	"ride-hail/pkg/sqlc"
 	"ride-hail/pkg/ws"
 
@@ -66,32 +65,126 @@ func (s *RideEventConsumer) Start(ctx context.Context) error {
 		s.listenWs(gCtx)
 		return nil
 	})
-	if err := g.Wait(); err !=context.Canceled && err !=nil{
+	if err := g.Wait(); err != context.Canceled && err != nil {
 		return err
 	}
 	return nil
 }
 
 func (s *RideEventConsumer) listenDriverResponses(ctx context.Context) error {
-	return mq.Listen(
-		ctx,
-		s.consumer,
-		"driver_responses",
-		15,
-		20,
-		s.handleDriverResponse,
-	)
+	ch, err := s.consumer.Channel()
+	if err != nil {
+		return fmt.Errorf("failed to open channel for driver_responses: %w", err)
+	}
+	defer ch.Close()
+
+	// Set QoS
+	if err := ch.Qos(10, 0, false); err != nil {
+		return fmt.Errorf("failed to set QoS: %w", err)
+	}
+
+	msgs, err := ch.Consume("driver_responses", "", false, false, false, false, nil)
+	if err != nil {
+		return fmt.Errorf("failed to consume from driver_responses: %w", err)
+	}
+
+	workers := make(chan amqp091.Delivery, 100)
+
+	var wg sync.WaitGroup
+
+	// Spawn 10 workers
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func(workerID int) {
+			defer wg.Done()
+			for msg := range workers {
+				if err := s.handleDriverResponse(ctx, msg); err != nil {
+					slog.Error("failed to handle driver response",
+						slog.Int("worker_id", workerID),
+						slog.String("error", err.Error()))
+					_ = msg.Nack(false, false)
+					continue
+				}
+				_ = msg.Ack(false)
+			}
+		}(i)
+	}
+
+	slog.Info("Started consuming from driver_responses queue")
+
+	for {
+		select {
+		case <-ctx.Done():
+			close(workers)
+			wg.Wait()
+			return ctx.Err()
+		case msg, ok := <-msgs:
+			if !ok {
+				close(workers)
+				wg.Wait()
+				return nil
+			}
+			workers <- msg
+		}
+	}
 }
 
 func (s *RideEventConsumer) listenLocationUpdates(ctx context.Context) error {
-	return mq.Listen(
-		ctx,
-		s.consumer,
-		"location_updates",
-		15,
-		20,
-		s.handleLocationUpdate,
-	)
+	ch, err := s.consumer.Channel()
+	if err != nil {
+		return fmt.Errorf("failed to open channel for location_updates: %w", err)
+	}
+	defer ch.Close()
+
+	// Set QoS
+	if err := ch.Qos(20, 0, false); err != nil {
+		return fmt.Errorf("failed to set QoS: %w", err)
+	}
+
+	msgs, err := ch.Consume("location_updates", "", false, false, false, false, nil)
+	if err != nil {
+		return fmt.Errorf("failed to consume from location_updates: %w", err)
+	}
+
+	workers := make(chan amqp091.Delivery, 200)
+
+	var wg sync.WaitGroup
+
+	// Spawn 15 workers for high-frequency location updates
+	for i := 0; i < 15; i++ {
+		wg.Add(1)
+		go func(workerID int) {
+			defer wg.Done()
+			for msg := range workers {
+				if err := s.handleLocationUpdate(ctx, msg); err != nil {
+					slog.Error("failed to handle location update",
+						slog.Int("worker_id", workerID),
+						slog.String("error", err.Error()))
+					_ = msg.Nack(false, false)
+					continue
+				}
+				_ = msg.Ack(false)
+			}
+		}(i)
+	}
+
+	slog.Info("Started consuming from location_updates_ride queue")
+
+	for {
+		select {
+		case <-ctx.Done():
+			close(workers)
+			wg.Wait()
+			return ctx.Err()
+		case msg, ok := <-msgs:
+			if !ok {
+				close(workers)
+				wg.Wait()
+				return nil
+			}
+			workers <- msg
+		}
+	}
 }
 
 func (s *RideEventConsumer) handleDriverResponse(ctx context.Context, msg amqp091.Delivery) error {
@@ -112,7 +205,7 @@ func (s *RideEventConsumer) handleDriverResponse(ctx context.Context, msg amqp09
 
 func (s *RideEventConsumer) handleLocationUpdate(ctx context.Context, msg amqp091.Delivery) error {
 	var locationUpdateEvent events.DriverLocationUpdatedEvent
-	if err := json.Unmarshal(msg.Body, &locationUpdateEvent) ; err != nil {
+	if err := json.Unmarshal(msg.Body, &locationUpdateEvent); err != nil {
 		return err
 	}
 	ride, err := s.queries.GetRideByID(ctx, locationUpdateEvent.RideID)
